@@ -56,7 +56,9 @@ python3 ./.trellis/scripts/task.py list-archive
 
 # Code-Spec Context（通过 JSONL 注入 implement/check agent）。
 # 对支持 sub-agent 的平台，`task create` 会生成 `implement.jsonl` / `check.jsonl`；
-# AI 在规划阶段按需整理真正的 Spec + 研究条目。
+# AI 在规划阶段按需整理真正的 Spec + 研究条目。`validate` 会拒绝
+# 空 manifest，`start` 也会拒绝，以防 sub-agent 在没有 Spec Context 时执行。
+# 若确实允许空 Context，可传入 `start --allow-empty-context`。
 python3 ./.trellis/scripts/task.py add-context <name> <action> <file> <reason>
 python3 ./.trellis/scripts/task.py list-context <name> [action]
 python3 ./.trellis/scripts/task.py validate <name>
@@ -120,6 +122,7 @@ python3 ./.trellis/scripts/get_context.py --mode phase --step <X.Y>  # 某个工
 
   TAG ↔ PHASE 范围：
     [workflow-state:no_task]      → 没有 active Task；位于 Phase 1 之前
+    [workflow-state:task_error]   → 当前 Task 记录不可读取；修复后再继续
     [workflow-state:planning]     → 整个 Phase 1（status='planning'）
     [workflow-state:planning-inline] → Codex inline 模式下的 Phase 1 变体
     [workflow-state:in_progress]  → 覆盖 Phase 2 + Phase 3.2-3.4
@@ -184,6 +187,14 @@ child Task 用于可独立规划、实施、检查和归档的交付物。parent
 简单对话 / 小型工作：只询问本轮是否应该创建 Trellis Task。如果用户回答否，本 session 跳过 Trellis。
 复杂工作：询问用户是否可以创建 Trellis Task 并进入规划阶段。如果用户回答否，应解释、澄清范围，或建议拆成更小的工作。
 [/workflow-state:no_task]
+
+<!-- 每轮面包屑：当前 Task 记录不可读取时显示。 -->
+
+[workflow-state:task_error]
+当前 Task 记录无法读取。不要创建或激活另一个 Task。
+检查上面指明的 Task 目录并修复其中的 task.json；它必须是具有非空 status 的有效 JSON 对象。
+保留已有 Task 字段和产物。如果无法安全确定正确 status，在重建记录前询问用户。
+[/workflow-state:task_error]
 
 ### Phase 1: 规划
 - 1.0 创建 Task `[required · once]`（仅在取得创建 Task 的同意后）
@@ -283,13 +294,13 @@ inline 模式下不要派发 implement/check sub-agent。
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
 
-[codex-inline, Kilo, Antigravity, Devin]
+[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 - 正在规划或需求不清楚 -> `trellis-brainstorm`。
 - 编辑前 -> `trellis-before-dev`；编辑后 -> `trellis-check`。
 - 反复调试 -> `trellis-break-loop`；更新 Spec -> `trellis-update-spec`。
 
-[/codex-inline, Kilo, Antigravity, Devin]
+[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 ### 防护规则
 
@@ -366,11 +377,11 @@ brainstorm skill 会指导你：
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
 
-[codex-inline, Kilo, Antigravity, Devin]
+[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 直接在主 Session 中完成研究，并把发现写入 `{TASK_DIR}/research/`。`codex-inline` 是明确要求在主 Session 中执行工作的模式。
 
-[/codex-inline, Kilo, Antigravity, Devin]
+[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 **研究产物约定**：
 - 每个研究主题一个文件（例如 `research/auth-library-comparison.md`）
@@ -430,11 +441,11 @@ python3 ./.trellis/scripts/task.py add-context "$TASK_DIR" check "<path>" "<reas
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
 
-[codex-inline, Kilo, Antigravity, Devin]
+[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 跳过此 Step。Phase 2 中由 `trellis-before-dev` skill 直接加载 Context。
 
-[/codex-inline, Kilo, Antigravity, Devin]
+[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 #### 1.4 激活 Task `[required · once]`
 
@@ -518,7 +529,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 [/Kiro]
 
-[codex-inline, Kilo, Antigravity, Devin]
+[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 1. 加载 `trellis-before-dev` skill，读取项目规范
 2. 读取 `{TASK_DIR}/prd.md`，然后读取存在时的 `design.md`，再读取存在时的 `implement.md`
@@ -526,7 +537,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 4. 按已经审核的产物实施代码
 5. 运行项目 lint 和 type-check
 
-[/codex-inline, Kilo, Antigravity, Devin]
+[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 #### 2.2 质量检查 `[required · repeatable]`
 
@@ -546,7 +557,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
 
-[codex-inline, Kilo, Antigravity, Devin]
+[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 加载 `trellis-check` skill，并按照其指南验证代码：
 - 是否符合 Spec
@@ -555,7 +566,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 如果发现问题 → 修复 → 重新检查，直到全部通过。
 
-[/codex-inline, Kilo, Antigravity, Devin]
+[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
 
 **最终检查（Phase 3.4 提交前）**：一个 Task 的最后一次 2.2 必须覆盖全部范围，而不只是最新的实现片段。使用 `python3 ./.trellis/scripts/get_context.py --mode packages` 列出所有受影响的 Package，再加载每个 Package 的 Spec 索引中 Quality Check 部分。这可以发现中途局部 2.2 遗漏的跨 Layer / 多 Package 问题。
 
@@ -663,6 +674,7 @@ AI 负责按批次 commit 此 Task 的代码改动，使 `/finish-work` 之后�
 | 范围 | 对应 tag |
 |---|---|
 | 没有 active Task（Phase 1 之前） | `[workflow-state:no_task]`（位于阶段索引 ASCII 图后） |
+| 当前 Task 记录不可读取 | `[workflow-state:task_error]`（修复原有 Task 后再继续） |
 | 整个 Phase 1（Task 已创建 → 可以实施） | `[workflow-state:planning]`（位于 Phase 1 摘要后） |
 | Codex inline 的 Phase 1 | `[workflow-state:planning-inline]` |
 | Phase 2 + Phase 3.2–3.4（实施 + 检查 + 收尾） | `[workflow-state:in_progress]`（位于 Phase 2 摘要后） |

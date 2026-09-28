@@ -16,6 +16,7 @@ from pathlib import Path
 
 from .i18n import t
 from .paths import (
+    DEVELOPER_HINT,
     DIR_WORKFLOW,
     DIR_WORKSPACE,
     DIR_TASKS,
@@ -161,6 +162,7 @@ def ensure_developer(repo_root: Path | None = None) -> None:
     if not check_developer(repo_root):
         print(t("developer.not_initialized_error"), file=sys.stderr)
         print(t("developer.initialize_hint", workflow=DIR_WORKFLOW), file=sys.stderr)
+        print(DEVELOPER_HINT, file=sys.stderr)
         sys.exit(1)
 
 

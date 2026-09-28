@@ -219,7 +219,7 @@ describe("distributed Python i18n", () => {
     );
     const created = runScript(
       "task.py",
-      ["create", "测试任务", "--slug", "stable-path"],
+      ["create", "测试任务", "--description", "验证中文任务创建", "--slug", "stable-path"],
       { TRELLIS_LANGUAGE: "zh" },
     );
     expect(created.status).toBe(0);
@@ -233,7 +233,7 @@ describe("distributed Python i18n", () => {
 
 ## 目标
 
-1. 待补充。
+1. 验证中文任务创建
 
 ## 需求
 
@@ -263,7 +263,7 @@ describe("distributed Python i18n", () => {
 
     const created = runScript(
       "task.py",
-      ["create", "Hook lifecycle", "--slug", "hook-lifecycle"],
+      ["create", "Hook lifecycle", "--description", "Verify lifecycle hooks", "--slug", "hook-lifecycle"],
       env,
     );
     expect(created.status).toBe(0);
@@ -318,7 +318,7 @@ describe("distributed Python i18n", () => {
       ["archive", taskPath, "--no-commit"],
       env,
     );
-    expect(archived.status).toBe(0);
+    expect(archived.status, archived.stderr).toBe(0);
     expect(archived.stdout.trim()).toMatch(
       /^\.trellis\/tasks\/archive\/\d{4}-\d{2}\/\d{2}-\d{2}-hook-lifecycle$/,
     );
@@ -365,7 +365,7 @@ describe("distributed Python i18n", () => {
 
     const created = runScript(
       "task.py",
-      ["create", "Failing hook", "--slug", "failing-hook"],
+      ["create", "Failing hook", "--description", "Verify hook failures", "--slug", "failing-hook"],
       { TRELLIS_CONTEXT_ID: "python-i18n-failing-hook" },
     );
 
@@ -421,6 +421,22 @@ describe("distributed Python i18n", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe("Task title\nmissing.everywhere\n");
+  });
+
+  it("keeps the placeholder validation gate while explaining it in Chinese", () => {
+    const taskPath = ".trellis/tasks/09-28-context-locale";
+    writeProjectFile(`${taskPath}/task.json`, JSON.stringify({ status: "planning" }));
+    writeProjectFile(`${taskPath}/implement.jsonl`, '{"_example":"replace me"}\n');
+    writeProjectFile(`${taskPath}/check.jsonl`, '{"file":".trellis/spec/guides/index.md"}\n');
+    writeProjectFile(".trellis/spec/guides/index.md", "# 规范\n");
+
+    const result = runScript("task.py", ["validate", taskPath], {
+      TRELLIS_LANGUAGE: "zh",
+    });
+    expect(result.status).toBe(1);
+    expect(result.stdout).toContain("旧版 task.py create 留下了 `_example` 占位记录");
+    expect(result.stdout).toContain("✗ 验证失败（1 个错误）");
+    expect(result.stdout).toContain('{"file": "<path>", "reason": "<why>"}');
   });
 });
 

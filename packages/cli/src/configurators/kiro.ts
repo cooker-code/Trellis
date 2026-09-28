@@ -1,55 +1,46 @@
-import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
 import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   resolveAllAsSkills,
   resolveBundledSkills,
-  writeSkills,
-  writeAgents,
-  writeSharedHooks,
+  collectSkillTemplates,
+  collectSharedHooks,
 } from "./shared.js";
-import { ensureDir, writeFile } from "../utils/file-writer.js";
 import { getAllAgents, getIdeHooks } from "../templates/kiro/index.js";
 
 /**
- * Configure Kiro Code:
+ * The Kiro Code file set — written at init and diffed by `trellis update`.
+ * Kiro's configDir is ".kiro/skills"; agents and hooks go under ".kiro/".
  * - skills/trellis-{name}/SKILL.md — all templates as auto-triggered skills
  * - agents/{name}.json — main `trellis` agent (per-turn workflow-state +
  *   session-start hooks) plus 3 sub-agents (agentSpawn → inject-subagent-context)
  * - hooks/*.py — shared hook scripts (referenced by agent JSON / .kiro.hook)
  * - hooks/*.kiro.hook — IDE hook definitions (promptSubmit → inject-workflow-state)
  */
-export async function configureKiro(
-  cwd: string,
+export function collectKiroTemplates(
   language: SupportedLanguage = DEFAULT_LANGUAGE,
-): Promise<void> {
-  const config = AI_TOOLS.kiro;
-  // Kiro configDir is ".kiro/skills" — agents and hooks go under ".kiro/"
-  const kiroRoot = path.join(cwd, ".kiro");
-
-  await writeSkills(
-    path.join(kiroRoot, "skills"),
-    resolveAllAsSkills(config.templateContext, language),
-    resolveBundledSkills(config.templateContext, language),
-  );
-
-  // Agents (JSON format, with {{PYTHON_CMD}} resolved)
-  const agents = getAllAgents(language).map((a) => ({
-    ...a,
-    content: resolvePlaceholders(a.content),
-  }));
-  await writeAgents(path.join(kiroRoot, "agents"), agents, ".json");
-
-  await writeSharedHooks(path.join(kiroRoot, "hooks"), "kiro");
-
-  // IDE `.kiro.hook` definitions (with {{PYTHON_CMD}} resolved)
-  const hooksDir = path.join(kiroRoot, "hooks");
-  ensureDir(hooksDir);
-  for (const hook of getIdeHooks()) {
-    await writeFile(
-      path.join(hooksDir, hook.name),
-      resolvePlaceholders(hook.content),
+): Map<string, string> {
+  const files = new Map<string, string>();
+  const ctx = AI_TOOLS.kiro.templateContext;
+  for (const [filePath, content] of collectSkillTemplates(
+    ".kiro/skills",
+    resolveAllAsSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
+  )) {
+    files.set(filePath, content);
+  }
+  for (const agent of getAllAgents(language)) {
+    files.set(
+      `.kiro/agents/${agent.name}.json`,
+      resolvePlaceholders(agent.content),
     );
   }
+  for (const [k, v] of collectSharedHooks(".kiro/hooks", "kiro")) {
+    files.set(k, v);
+  }
+  for (const hook of getIdeHooks()) {
+    files.set(`.kiro/hooks/${hook.name}`, resolvePlaceholders(hook.content));
+  }
+  return files;
 }

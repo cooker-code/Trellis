@@ -45,7 +45,7 @@ describe.skipIf(!hasPython())("planning contract start gate", () => {
   }
 
   function create(slug: string): string {
-    const result = task("create", "Planning probe", "--slug", slug, "--no-start");
+    const result = task("create", "Planning probe", "--description", "Verify the planning gate", "--slug", slug, "--no-start");
     expect(result.status).toBe(0);
     return result.stdout.trim();
   }

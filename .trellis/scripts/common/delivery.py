@@ -109,9 +109,9 @@ def delivery_status(task_input: str | None) -> dict[str, object]:
     """Compute the read-only, versioned delivery receipt for one task."""
     repo_root = get_repo_root()
     task_dir = resolve_task_dir(task_input or "", repo_root)
-    data = _task_payload(task_dir)
+    data = _task_payload(task_dir) if task_dir is not None else None
     task = {
-        "id": task_dir.name,
+        "id": task_dir.name if task_dir is not None else (task_input or ""),
         "status": data.get("status") if data else "unknown",
     }
     result: dict[str, object] = {
@@ -250,6 +250,8 @@ def cmd_deliver(args: argparse.Namespace) -> int:
     if mode == "retain":
         repo_root = get_repo_root()
         task_dir = resolve_task_dir(args.task, repo_root)
+        if task_dir is None:
+            return _blocked(args, "retain", "task_not_found", "task not found")
         data = _task_payload(task_dir)
         if data is None:
             return _blocked(args, "retain", "task_metadata_unavailable", "task metadata is unavailable")
@@ -294,7 +296,7 @@ def cmd_deliver(args: argparse.Namespace) -> int:
     task_commit = feature.get("task_commit")
     if not isinstance(task_commit, str) or task_commit != feature.get("head"):
         return _blocked(args, "local-merge", "task_commit_mismatch", "recorded task commit no longer matches the feature tip")
-    rc, _, err = run_git(["merge", "--ff-only", task_commit], cwd=repo_root)
+    rc, _, _ = run_git(["merge", "--ff-only", task_commit], cwd=repo_root)
     if rc != 0:
         return _blocked(args, "local-merge", "fast_forward_failed", "local merge failed without fallback")
     receipt = delivery_status(args.task)
@@ -312,6 +314,8 @@ def cmd_delivery_cleanup(args: argparse.Namespace) -> int:
         return _blocked(args, "cleanup", "authorization_or_target_required", "cleanup requires --authorize and one explicit cleanup target")
     repo_root = get_repo_root()
     task_dir = resolve_task_dir(args.task, repo_root)
+    if task_dir is None:
+        return _blocked(args, "cleanup", "task_not_found", "task not found")
     data = _task_payload(task_dir)
     receipt = delivery_status(args.task)
     feature = receipt["feature"]
@@ -345,7 +349,7 @@ def cmd_delivery_cleanup(args: argparse.Namespace) -> int:
             return _blocked(args, "cleanup", "parallel_session_reference", "parallel session references this task/worktree")
         if worktree.get("dirty_count"):
             return _blocked(args, "cleanup", "dirty_worktree", "worktree is dirty; cleanup stopped without force")
-        rc, _, err = run_git(["worktree", "remove", path_value], cwd=repo_root)
+        rc, _, _ = run_git(["worktree", "remove", path_value], cwd=repo_root)
         if rc != 0:
             return _blocked(args, "cleanup", "worktree_remove_failed", "worktree removal failed")
         data["delivery_worktree_removed"] = True
@@ -368,7 +372,7 @@ def cmd_delivery_cleanup(args: argparse.Namespace) -> int:
         data["commit"] = branch_head
         if not write_json(task_dir / FILE_TASK_JSON, data):
             return _blocked(args, "cleanup", "branch_receipt_write_failed", "branch cleanup receipt could not be written")
-        rc, _, err = run_git(["branch", "-d", branch_name], cwd=repo_root)
+        rc, _, _ = run_git(["branch", "-d", branch_name], cwd=repo_root)
         if rc != 0:
             return _blocked(args, "cleanup", "branch_delete_failed", "branch deletion failed")
         data["delivery_branch_deleted"] = True

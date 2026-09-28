@@ -63,7 +63,7 @@ describe.skipIf(!hasPython())("UI prototype start gate", () => {
   }
 
   function createUi(slug = "ui-task"): string {
-    const result = task("create", "UI task", "--slug", slug, "--meta", "ui=true", "--no-start");
+    const result = task("create", "UI task", "--description", "Verify UI prototype approval", "--slug", slug, "--meta", "ui=true", "--no-start");
     expect(result.status).toBe(0);
     const taskDir = result.stdout.trim();
     makeReadyPrd(taskDir);
@@ -197,7 +197,7 @@ describe.skipIf(!hasPython())("UI prototype start gate", () => {
 
   it("runs the Chinese create/status/approve/start smoke flow", () => {
     const created = chineseTask(
-      "create", "用户界面任务", "--slug", "ui-zh", "--meta", "ui=true", "--no-start",
+      "create", "用户界面任务", "--description", "验证界面原型", "--slug", "ui-zh", "--meta", "ui=true", "--no-start",
     );
     expect(created.status).toBe(0);
     const taskDir = created.stdout.trim();
@@ -261,7 +261,7 @@ describe.skipIf(!hasPython())("UI prototype start gate", () => {
   });
 
   it("starts a classified lightweight non-UI task in degraded mode", () => {
-    const created = degradedTask("create", "plain task", "--slug", "plain", "--no-start");
+    const created = degradedTask("create", "plain task", "--description", "Verify non-UI task start", "--slug", "plain", "--no-start");
     expect(created.status).toBe(0);
     const taskDir = created.stdout.trim();
     makeReadyPrd(taskDir);

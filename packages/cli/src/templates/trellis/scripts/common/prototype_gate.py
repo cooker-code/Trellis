@@ -85,6 +85,7 @@ def compute_artifact_digest(task_dir: Path, manifest: dict) -> tuple[str | None,
             errors.append(error)
             continue
         assert file_path is not None
+        assert isinstance(value, str)
         logical = PurePosixPath(value).as_posix()
         resolved[logical] = file_path
     if errors:

@@ -33,23 +33,29 @@ Trellis CLI 永远不会触及并非由其自身模板加载器生成的内容�
 
 每个平台配置器都会在 `trellis init` 期间调用 `writeSkills(<root>, <workflowSkills>, resolveBundledSkills(ctx))`。`resolveBundledSkills` 会读取 `templates/common/bundled-skills/` 下的每个目录，解析 placeholder（占位符），并返回扁平的 `{relativePath, content}` 条目列表。然后 `writeSkills` 会将它们镜像写入平台的技能根目录。
 
-| 平台 | 内置技能根目录 | 说明 |
-| --- | --- | --- |
-| Claude Code | `.claude/skills/<skill>/` | `configureClaude` |
-| Cursor | `.cursor/skills/<skill>/` | `configureCursor` |
-| Codex | `.agents/skills/<skill>/` | `configureCodex` 写入共享的 `.agents/skills/` 根目录，Gemini CLI 0.40+ 也会读取该目录 |
-| Gemini CLI | `.agents/skills/<skill>/` | 与 Codex 共用根目录；两个配置器必须生成字节完全一致的输出 |
-| Kiro | `.kiro/skills/<skill>/` | `configureKiro`（基于技能的平台——没有命令） |
-| Qoder | `.qoder/skills/<skill>/` | `configureQoder` |
-| Codebuddy | `.codebuddy/skills/<skill>/` | `configureCodebuddy` |
-| Copilot | `.github/skills/<skill>/` | `configureCopilot` |
-| Droid | `.factory/skills/<skill>/` | `configureDroid` |
-| Antigravity | `.agent/skills/<skill>/` | `configureAntigravity` |
-| Devin | `.devin/skills/<skill>/` | `configureDevin` |
-| Kilo | `.kilocode/skills/<skill>/` | `configureKilo` |
-| ZCode | `.zcode/skills/<skill>/` | `configureZcode` |
-| OpenCode | （由 `collectOpenCodeTemplates` 处理） | 使用同一份 `resolveBundledSkills(ctx)` 输出 |
-| Pi、Reasonix | （由各自的收集器处理） | 使用同一份 `resolveBundledSkills(ctx)` 输出 |
+| 平台 | 内置技能根目录 |
+| --- | --- |
+| Claude Code | `.claude/skills/<skill>/` |
+| Cursor | `.cursor/skills/<skill>/` |
+| OpenCode | `.opencode/skills/<skill>/` |
+| Codex | `.agents/skills/<skill>/` |
+| Gemini CLI | `.agents/skills/<skill>/` |
+| Pi | `.agents/skills/<skill>/` |
+| Kimi | `.agents/skills/<skill>/` |
+| Kilo | `.kilocode/skills/<skill>/` |
+| Kiro | `.kiro/skills/<skill>/` |
+| Antigravity | `.agent/skills/<skill>/` |
+| Devin | `.devin/skills/<skill>/` |
+| Qoder | `.qoder/skills/<skill>/` |
+| CodeBuddy | `.codebuddy/skills/<skill>/` |
+| Copilot | `.github/skills/<skill>/` |
+| Droid | `.factory/skills/<skill>/` |
+| Reasonix | `.reasonix/skills/<skill>/` |
+| ZCode | `.zcode/skills/<skill>/` |
+| Trae | `.trae/skills/<skill>/` |
+| OMP | `.omp/skills/<skill>/` |
+| Grok | `.grok/skills/<skill>/` |
+| Snow | `.snow/skills/<skill>/` |
 
 两条路径会使用同一份数据：
 

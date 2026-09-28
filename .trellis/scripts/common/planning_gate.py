@@ -207,7 +207,8 @@ def _validate_prd(task_dir: Path, task_data: dict) -> tuple[dict, list[str]]:
     if _PLACEHOLDER_RE.search(requirements[2]) or _PLACEHOLDER_RE.search(outcomes[2]):
         errors.append("prd_placeholder")
 
-    meta = task_data.get("meta") if isinstance(task_data.get("meta"), dict) else {}
+    raw_meta = task_data.get("meta")
+    meta = raw_meta if isinstance(raw_meta, dict) else {}
     if meta.get("ui") == "true":
         manifest = read_json(task_dir / "prototype" / "manifest.json")
         if (

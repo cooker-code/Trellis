@@ -29,10 +29,10 @@
 如果 Task 尚不存在，创建一个：
 
 ```bash
-TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>" --slug <slug>)
+TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>" --description "<one-line summary>" --slug <slug>)
 ```
 
-根据用户请求使用简洁的 title。slug 不要包含日期前缀；`task.py create` 会自动添加 `MM-DD-` 目录前缀。
+根据用户请求使用简洁的 title。title 和 `--description` 都不能为空：`create` 会拒绝空值，归档时也会拒绝其中一项为空的记录。slug 不要包含日期前缀；`task.py create` 会自动添加 `MM-DD-` 目录前缀。
 
 `task.py create` 会创建默认 `prd.md`。在提出后续问题前，先用当前理解更新该文件。
 

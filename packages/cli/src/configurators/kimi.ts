@@ -11,14 +11,15 @@
  *   `/skill:trellis-finish-work`) plus the Trellis agent prompts
  *   (trellis-implement / trellis-check / trellis-research) with the
  *   pull-based prelude on implement/check.
+ * - `.kimi-code/agents/` — the same Trellis agent prompts as project-level
+ *   custom sub-agent definitions (Claude Code-compatible frontmatter), so
+ *   the main session can dispatch `trellis-<name>` sub-agents directly.
  *
- * Kimi has no project-level hooks/settings file (hooks live in user-level
- * `~/.kimi-code/config.toml` only) and no custom sub-agent definitions
- * (built-in coder/explore/plan only), so no hooks, settings, or extension
- * files are written and the agent prompts ship as skills.
+ * Trellis does not generate project-local Kimi settings or hooks.
+ * Project-local Kimi settings go in `.kimi-code/local.toml`; hooks are
+ * configured in `$KIMI_CODE_HOME/config.toml`.
  */
 
-import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
 import { getAllAgents } from "../templates/kimi/index.js";
 import {
@@ -27,7 +28,6 @@ import {
   resolveAllAsSkills,
   resolveBundledSkills,
   resolveSkillsNeutral,
-  writeSkills,
   type AgentContent,
 } from "./shared.js";
 
@@ -51,15 +51,14 @@ function resolveKimiCommandSkills(): ReturnType<typeof resolveAllAsSkills> {
   );
 }
 
-/** Trellis agent prompts as Kimi skills, with the pull-based prelude on
- *  implement/check. */
+/** Trellis agent prompts as Kimi skills (and `.kimi-code/agents/` sub-agent
+ *  definitions), with the pull-based prelude on implement/check. */
 function resolveKimiAgentSkills(): AgentContent[] {
   return applyPullBasedPreludeMarkdown(getAllAgents());
 }
 
 /**
- * Collect all Kimi template files for `trellis update` diff tracking.
- * Must stay in sync with `configureKimi`.
+ * The Kimi Code file set — written at init and diffed by `trellis update`.
  */
 export function collectKimiTemplates(): Map<string, string> {
   const ctx = AI_TOOLS.kimi.templateContext;
@@ -76,34 +75,21 @@ export function collectKimiTemplates(): Map<string, string> {
   }
 
   // 2. Commands-as-skills + Trellis agent prompts → `.kimi-code/skills/`.
+  const agentPrompts = resolveKimiAgentSkills();
   for (const [filePath, content] of collectSkillTemplates(".kimi-code/skills", [
     ...resolveKimiCommandSkills(),
-    ...resolveKimiAgentSkills(),
+    ...agentPrompts,
   ])) {
     files.set(filePath, content);
   }
 
+  // 3. Custom sub-agent definitions → `.kimi-code/agents/`. Kimi Code
+  //    discovers project-level agents there (Claude Code-compatible
+  //    frontmatter); content mirrors the skill copies, pull-based prelude
+  //    included, so dispatching `trellis-<name>` directly behaves the same.
+  for (const agent of agentPrompts) {
+    files.set(`.kimi-code/agents/${agent.name}.md`, agent.content);
+  }
+
   return files;
-}
-
-/**
- * Configure Kimi Code at init time: write shared + Kimi-private skills.
- */
-export async function configureKimi(cwd: string): Promise<void> {
-  const config = AI_TOOLS.kimi;
-  const ctx = config.templateContext;
-
-  // 1. Workflow + bundled skills → shared `.agents/skills/` (see
-  //    collectKimiTemplates for the neutrality rule).
-  await writeSkills(
-    path.join(cwd, ".agents", "skills"),
-    resolveSkillsNeutral(ctx),
-    resolveBundledSkills(ctx),
-  );
-
-  // 2. Commands-as-skills + Trellis agent prompts → `.kimi-code/skills/`.
-  await writeSkills(path.join(cwd, config.configDir, "skills"), [
-    ...resolveKimiCommandSkills(),
-    ...resolveKimiAgentSkills(),
-  ]);
 }

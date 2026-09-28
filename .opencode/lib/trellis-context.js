@@ -5,12 +5,12 @@
  * JSONL parsing, and context building capabilities.
  */
 
-import { existsSync, readFileSync, appendFileSync, readdirSync, statSync } from "fs"
-import { isAbsolute, join } from "path"
+import { existsSync, readFileSync, appendFileSync, readdirSync, realpathSync, statSync } from "fs"
+import { isAbsolute, join, relative } from "path"
 import { platform } from "os"
 import { execSync } from "child_process"
 import { createHash } from "crypto"
-import { Buffer } from "buffer"
+import { Buffer, isUtf8 } from "buffer"
 import process from "process"
 
 const PYTHON_CMD = platform() === "win32" ? "python" : "python3"
@@ -208,6 +208,14 @@ function truncateNotice(path, cap) {
   return `\n[Trellis: truncated at ${cap} bytes — read ${path} for the full content]`
 }
 
+function isBinaryContent(data) {
+  return data.includes(0) || !isUtf8(data)
+}
+
+function binaryNotice(path, size, reason) {
+  return `[Trellis: not inlined (binary file) — ${path} (${size} bytes): ${reason}]`
+}
+
 function indexNotice(path, size, reason) {
   return `[Trellis: not inlined (total context limit reached) — ${path} (${size} bytes): ${reason}]`
 }
@@ -249,6 +257,11 @@ function materializeFile(basePath, filePath, reason, limits, budget) {
   if (data === null) return null
 
   const size = data.length
+  if (isBinaryContent(data)) {
+    const notice = binaryNotice(filePath, size, reason)
+    budget.add(Buffer.byteLength(notice, "utf-8"))
+    return notice
+  }
   const cap = limits.max_file_bytes
   const truncated = truncateUtf8(data, cap)
   let content = truncated.toString("utf-8")
@@ -317,14 +330,18 @@ export class TrellisContext {
     return existsSync(join(this.directory, ".trellis"))
   }
 
+  // OpenCode exports no session identity into the environment: no OPENCODE_*
+  // name in the 1.17.18 binary or the 1.18.13 source carries one. The plugin
+  // hook input is the only source, and the `export TRELLIS_CONTEXT_ID=` prefix
+  // this plugin adds to Bash commands is the only way that identity reaches a
+  // child process. TRELLIS_CONTEXT_ID is honored here so a nested Trellis run
+  // inherits its parent's key; do not add platform-native env names next to it
+  // without evidence a vendor sets them.
   getContextKey(platformInput = null) {
     const override = stringValue(process.env.TRELLIS_CONTEXT_ID)
     if (override) {
       return sanitizeKey(override) || hashValue(override)
     }
-
-    const runID = stringValue(process.env.OPENCODE_RUN_ID)
-    if (runID) return buildContextKey("opencode", "session", runID)
 
     const input = platformInput && typeof platformInput === "object" ? platformInput : null
     if (!input) return null
@@ -446,21 +463,43 @@ export class TrellisContext {
     return normalized
   }
 
+  /**
+   * Return `candidate` when it lands inside the project, else null.
+   *
+   * A task ref is not always something the user typed. `task.py` now refuses
+   * to store one that leaves the project, but a session file written before
+   * that fix can still hold one, and `trellis update` does not rewrite session
+   * files — so a poisoned pointer outlives the upgrade that closed the writer.
+   * Both sides are resolved so a task directory symlinked outside is refused
+   * too, but the original `candidate` is returned on success: callers build
+   * paths relative to `this.directory`, and handing them a realpath would break
+   * that whenever the project itself sits behind a symlink.
+   */
+  containInProject(candidate) {
+    try {
+      const rel = relative(realpathSync(this.directory), realpathSync(candidate))
+      if (rel !== "" && (rel.startsWith("..") || isAbsolute(rel))) {
+        return null
+      }
+      return candidate
+    } catch {
+      return null
+    }
+  }
+
   resolveTaskDir(taskRef) {
     const normalized = this.normalizeTaskRef(taskRef)
     if (!normalized) {
       return null
     }
 
-    if (isAbsolute(normalized)) {
-      return normalized
-    }
+    const candidate = isAbsolute(normalized)
+      ? normalized
+      : normalized.startsWith(".trellis/")
+        ? join(this.directory, normalized)
+        : join(this.directory, ".trellis", "tasks", normalized)
 
-    if (normalized.startsWith(".trellis/")) {
-      return join(this.directory, normalized)
-    }
-
-    return join(this.directory, ".trellis", "tasks", normalized)
+    return this.containInProject(candidate)
   }
 
   // ============================================================

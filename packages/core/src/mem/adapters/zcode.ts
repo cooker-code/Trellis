@@ -21,16 +21,21 @@
  * install on Windows for the OpenCode adapter.
  */
 
-import * as fs from "node:fs";
-
-import { stripInjectionTags, isBootstrapTurn } from "../dialogue.js";
+import {
+  compactionBoundaryTurn,
+  stripInjectionTags,
+  isBootstrapTurn,
+} from "../dialogue.js";
 import { inRangeOverlap, sameProject } from "../filter.js";
 import {
-  openSqliteReadOnly,
-  SqliteParseError,
-  SqliteSnapshotUnstableError,
-  type SqliteRow,
-} from "../internal/sqlite-readonly.js";
+  createSqlitePreparedStore,
+  findTable,
+  requireColumns,
+  requireRowColumns,
+  withSqliteDb,
+  type SqliteWarningCopy,
+} from "../internal/sqlite-adapter.js";
+import { type SqliteRow } from "../internal/sqlite-readonly.js";
 import { ZCODE_DB } from "../internal/paths.js";
 import { parseTaskPyCommandsAll } from "../phase.js";
 import { searchInDialogue } from "../search.js";
@@ -114,83 +119,50 @@ interface ZcodeSessionStore {
   partsByMsg: Map<string, ZcodePartRow[]>;
 }
 
-const ZCODE_DB_UNREADABLE_WARNING_CODE = "zcode-db-unreadable";
-const ZCODE_DB_SNAPSHOT_UNSTABLE_WARNING_CODE =
-  "zcode-db-snapshot-unstable";
+const SQLITE_WARNINGS: SqliteWarningCopy = {
+  unreadableCode: "zcode-db-unreadable",
+  snapshotUnstableCode: "zcode-db-snapshot-unstable",
+  writingMessage: (dbPath) => `ZCode 正在写入，请重试。 (${dbPath})`,
+  unreadableMessage: (dbPath, error) =>
+    `cannot read ZCode session database (${dbPath}): ${error.message}`,
+};
 
 function emptySessionStore(): ZcodeSessionStore {
   return { messagesBySession: new Map(), partsByMsg: new Map() };
 }
 
-function pushDbWarning(
-  warnings: MemWarning[],
-  dbPath: string,
-  error: SqliteParseError,
-): void {
-  const isSnapshotUnstable = error instanceof SqliteSnapshotUnstableError;
-  const code = isSnapshotUnstable
-    ? ZCODE_DB_SNAPSHOT_UNSTABLE_WARNING_CODE
-    : ZCODE_DB_UNREADABLE_WARNING_CODE;
-  if (warnings.some((warning) => warning.code === code)) return;
-  warnings.push({
-    code,
-    message: isSnapshotUnstable
-      ? `ZCode 正在写入，请重试。 (${dbPath})`
-      : `cannot read ZCode session database (${dbPath}): ${error.message}`,
-  });
-}
+function scanMessagesAndParts(
+  db: Parameters<typeof findTable>[0],
+  sessionId: string | undefined,
+): ZcodeSessionStore {
+  const messageTable = findTable(db, "message");
+  requireColumns(messageTable, ["id", "session_id", "data"]);
+  const partTable = findTable(db, "part");
+  requireColumns(partTable, ["message_id", "data"]);
 
-function requireTables(
-  db: ReturnType<typeof openSqliteReadOnly>,
-  names: readonly string[],
-): void {
-  const available = new Set(db.listTables().map((table) => table.name));
-  const missing = names.filter((name) => !available.has(name));
-  if (missing.length > 0) {
-    throw new SqliteParseError(
-      `ZCode database schema is missing table(s): ${missing.join(", ")}`,
-    );
-  }
-}
+  const messages =
+    sessionId === undefined
+      ? db.scanTable("message")
+      : db.scanTable("message", (row) => row.session_id === sessionId);
+  requireRowColumns(messages, "message", ["id", "session_id", "data"]);
 
-function requireTableColumns(
-  db: ReturnType<typeof openSqliteReadOnly>,
-  tableName: string,
-  names: readonly string[],
-): void {
-  const table = db.listTables().find((item) => item.name === tableName);
-  if (!table) {
-    throw new SqliteParseError(
-      `ZCode database schema is missing table: ${tableName}`,
+  let parts: SqliteRow[];
+  if (sessionId === undefined) {
+    parts = db.scanTable("part");
+  } else {
+    const messageIds = new Set(
+      messages
+        .map((row) => row.id)
+        .filter((id): id is string => typeof id === "string"),
+    );
+    parts = db.scanTable(
+      "part",
+      (row) =>
+        typeof row.message_id === "string" && messageIds.has(row.message_id),
     );
   }
-  const missing = names.filter((name) => {
-    const pattern = new RegExp(
-      `(?:\\(|,)\\s*["\`\\[]?${name}(?:["\`\\]]|\\b)`,
-      "i",
-    );
-    return !pattern.test(table.sql);
-  });
-  if (missing.length > 0) {
-    throw new SqliteParseError(
-      `ZCode table ${tableName} is missing column(s): ${missing.join(", ")}`,
-    );
-  }
-}
-
-function requireRowColumns(
-  rows: readonly SqliteRow[],
-  tableName: string,
-  names: readonly string[],
-): void {
-  const first = rows[0];
-  if (!first) return;
-  const missing = names.filter((name) => !(name in first));
-  if (missing.length > 0) {
-    throw new SqliteParseError(
-      `ZCode table ${tableName} is missing column(s): ${missing.join(", ")}`,
-    );
-  }
+  requireRowColumns(parts, "part", ["message_id", "data"]);
+  return buildSessionStore(messages, parts);
 }
 
 function buildSessionStore(
@@ -235,49 +207,31 @@ function buildSessionStore(
 
 /** Search-scoped whole-db store. It is explicitly prepared/released by the
  * orchestrator; one-session extract/context calls never populate it. */
-let preparedStore: { dbPath: string; store: ZcodeSessionStore } | null = null;
+const preparedStore = createSqlitePreparedStore<ZcodeSessionStore>();
 
-/** Load a full-db search store for `dbPath`. Returns a degraded empty store
- * when the db is missing/corrupt so callers never crash. */
 function loadSessionStore(
   dbPath: string,
   warnings: MemWarning[],
+  sessionId?: string,
 ): ZcodeSessionStore {
-  if (!fs.existsSync(dbPath)) return emptySessionStore();
-  let allMessages: SqliteRow[];
-  let allParts: SqliteRow[];
-  try {
-    const db = openSqliteReadOnly(dbPath);
-    try {
-      requireTables(db, ["message", "part"]);
-      requireTableColumns(db, "message", ["id", "session_id", "data"]);
-      requireTableColumns(db, "part", ["message_id", "data"]);
-      allMessages = db.scanTable("message");
-      allParts = db.scanTable("part");
-      requireRowColumns(allMessages, "message", ["id", "session_id", "data"]);
-      requireRowColumns(allParts, "part", ["message_id", "data"]);
-    } finally {
-      db.close();
-    }
-  } catch (e) {
-    if (e instanceof SqliteParseError) {
-      pushDbWarning(warnings, dbPath, e);
-      return emptySessionStore();
-    }
-    throw e;
-  }
-  return buildSessionStore(allMessages, allParts);
+  return withSqliteDb(
+    dbPath,
+    warnings,
+    SQLITE_WARNINGS,
+    emptySessionStore(),
+    (db) => scanMessagesAndParts(db, sessionId),
+  );
 }
 
 export function prepareZcodeSessionStore(
   dbPath: string,
   warnings: MemWarning[],
 ): void {
-  preparedStore = { dbPath, store: loadSessionStore(dbPath, warnings) };
+  preparedStore.prepare(dbPath, () => loadSessionStore(dbPath, warnings));
 }
 
 export function releaseZcodeSessionStore(): void {
-  preparedStore = null;
+  preparedStore.release();
 }
 
 /** Read one session with row filtering unless a search-scoped whole-db store
@@ -287,57 +241,18 @@ function readSessionMessages(
   sessionId: string,
   warnings: MemWarning[],
 ): { messages: ZcodeMessageRow[]; partsByMsg: Map<string, ZcodePartRow[]> } {
-  if (preparedStore?.dbPath === dbPath) {
+  const prepared = preparedStore.get(dbPath);
+  if (prepared) {
     return {
-      messages: preparedStore.store.messagesBySession.get(sessionId) ?? [],
-      partsByMsg: preparedStore.store.partsByMsg,
+      messages: prepared.messagesBySession.get(sessionId) ?? [],
+      partsByMsg: prepared.partsByMsg,
     };
   }
-  if (!fs.existsSync(dbPath)) return { messages: [], partsByMsg: new Map() };
-
-  let store: ZcodeSessionStore;
-  try {
-    const db = openSqliteReadOnly(dbPath);
-    try {
-      requireTables(db, ["message", "part"]);
-      requireTableColumns(db, "message", ["id", "session_id", "data"]);
-      requireTableColumns(db, "part", ["message_id", "data"]);
-      const messages = db.scanTable(
-        "message",
-        (row) => row.session_id === sessionId,
-      );
-      const messageIds = new Set(
-        messages
-          .map((row) => row.id)
-          .filter((id): id is string => typeof id === "string"),
-      );
-      const parts = db.scanTable(
-        "part",
-        (row) =>
-          typeof row.message_id === "string" && messageIds.has(row.message_id),
-      );
-      requireRowColumns(messages, "message", ["id", "session_id", "data"]);
-      requireRowColumns(parts, "part", ["message_id", "data"]);
-      store = buildSessionStore(messages, parts);
-    } finally {
-      db.close();
-    }
-  } catch (error) {
-    if (error instanceof SqliteParseError) {
-      pushDbWarning(warnings, dbPath, error);
-      return { messages: [], partsByMsg: new Map() };
-    }
-    throw error;
-  }
+  const store = loadSessionStore(dbPath, warnings, sessionId);
   return {
     messages: store.messagesBySession.get(sessionId) ?? [],
     partsByMsg: store.partsByMsg,
   };
-}
-
-interface EffectiveZcodeMessages {
-  messages: ZcodeMessageRow[];
-  compactSummaryMessageId?: string;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -367,43 +282,35 @@ function compactionMarkerSummaryId(
  * - a summary message carrying text plus a `compaction` part with
  *   `tail_start_id` / `compactBoundary`
  *
- * The effective conversation starts at the latest summary message. Earlier
- * messages were summarized and must not leak into extract/search/phase slicing.
+ * Those say where ZCode cut its own context. The summarized messages are still
+ * rows in the same database, so extraction keeps them and renders each summary
+ * message as a boundary marker in place.
  */
-function effectiveMessagesForSession(
+function compactSummaryMessageIds(
   messages: readonly ZcodeMessageRow[],
   partsByMsg: Map<string, ZcodePartRow[]>,
-): EffectiveZcodeMessages {
-  let startIndex = 0;
-  let compactSummaryMessageId: string | undefined;
+): Set<string> {
+  const summaryIds = new Set<string>();
   const markerSummaryIds = new Set<string>();
 
-  for (const [index, msg] of messages.entries()) {
-    if (markerSummaryIds.has(msg.id)) {
-      startIndex = index;
-      compactSummaryMessageId = msg.id;
-    }
+  for (const msg of messages) {
+    if (markerSummaryIds.has(msg.id)) summaryIds.add(msg.id);
     for (const part of partsByMsg.get(msg.id) ?? []) {
       const markerSummaryId = compactionMarkerSummaryId(part.data);
       if (markerSummaryId) markerSummaryIds.add(markerSummaryId);
       if (isCompactionSummaryPart(part.data)) {
-        startIndex = index;
-        compactSummaryMessageId = msg.id;
+        summaryIds.add(msg.id);
         break;
       }
     }
   }
-
-  return {
-    messages: messages.slice(startIndex),
-    compactSummaryMessageId,
-  };
+  return summaryIds;
 }
 
 function buildTextTurn(
   msg: ZcodeMessageRow,
   parts: readonly ZcodePartRow[],
-  compactSummaryMessageId: string | undefined,
+  compactSummaryIds: ReadonlySet<string>,
 ): DialogueTurn | null {
   const collected: string[] = [];
   let totalRaw = 0;
@@ -418,11 +325,14 @@ function buildTextTurn(
   if (!collected.length) return null;
 
   const merged = collected.join("\n\n");
-  const isCompactSummary = msg.id === compactSummaryMessageId;
-  if (!isCompactSummary && isBootstrapTurn(merged, totalRaw)) return null;
-
-  const text = isCompactSummary ? `[compact summary]\n${merged}` : merged;
-  return text.trim() ? { role: msg.role, text } : null;
+  if (compactSummaryIds.has(msg.id)) {
+    return compactionBoundaryTurn(
+      "context compacted here; the turns above are still in the ZCode database",
+      merged,
+    );
+  }
+  if (isBootstrapTurn(merged, totalRaw)) return null;
+  return merged.trim() ? { role: msg.role, text: merged } : null;
 }
 
 // ---------- list ----------
@@ -431,35 +341,30 @@ export function zcodeListSessions(
   f: MemFilter,
   warnings: MemWarning[] = [],
 ): MemSessionInfo[] {
-  if (!fs.existsSync(ZCODE_DB)) return [];
-  let rows: SqliteRow[];
-  try {
-    const db = openSqliteReadOnly(ZCODE_DB);
-    try {
-      requireTables(db, ["session"]);
-      requireTableColumns(db, "session", [
+  const rows = withSqliteDb(
+    ZCODE_DB,
+    warnings,
+    SQLITE_WARNINGS,
+    null as SqliteRow[] | null,
+    (db) => {
+      const table = findTable(db, "session");
+      requireColumns(table, [
         "id",
         "directory",
         "time_created",
         "time_updated",
       ]);
-      rows = db.scanTable("session");
-      requireRowColumns(rows, "session", [
+      const scanned = db.scanTable("session");
+      requireRowColumns(scanned, "session", [
         "id",
         "directory",
         "time_created",
         "time_updated",
       ]);
-    } finally {
-      db.close();
-    }
-  } catch (e) {
-    if (e instanceof SqliteParseError) {
-      pushDbWarning(warnings, ZCODE_DB, e);
-      return [];
-    }
-    throw e;
-  }
+      return scanned;
+    },
+  );
+  if (!rows) return [];
 
   const out: MemSessionInfo[] = [];
   for (const row of rows) {
@@ -514,12 +419,12 @@ export function zcodeExtractDialogue(
     s.id,
     warnings,
   );
-  const effective = effectiveMessagesForSession(messages, partsByMsg);
+  const summaryIds = compactSummaryMessageIds(messages, partsByMsg);
   const turns: DialogueTurn[] = [];
 
-  for (const msg of effective.messages) {
+  for (const msg of messages) {
     const parts = partsByMsg.get(msg.id) ?? [];
-    const turn = buildTextTurn(msg, parts, effective.compactSummaryMessageId);
+    const turn = buildTextTurn(msg, parts, summaryIds);
     if (turn) turns.push(turn);
   }
   return turns;
@@ -542,10 +447,10 @@ export function zcodeSearch(
  * for each event is the turn count at the time the tool ran.
  *
  * Compaction: ZCode writes a summary message with a `compaction` part carrying
- * `tail_start_id` / `compactBoundary`; earlier messages are replaced by that
- * summary. We slice to the latest summary message before collecting turns and
- * task events, so stale pre-compaction `task.py` boundaries do not leak into
- * phase slicing.
+ * `tail_start_id` / `compactBoundary`. The summarized messages remain in the
+ * database, so they stay in the turn pool and the summary message becomes a
+ * boundary marker — `task.py` boundaries from before a compaction keep pointing
+ * at turns that are still there.
  *
  * turnIndex note (differs slightly from claude/codex): in ZCode a message's
  * text parts and tool parts are siblings within one message. This loop pushes
@@ -570,15 +475,15 @@ export function collectZcodeTurnsAndEvents(
     s.id,
     warnings,
   );
-  const effective = effectiveMessagesForSession(messages, partsByMsg);
+  const summaryIds = compactSummaryMessageIds(messages, partsByMsg);
   const turns: DialogueTurn[] = [];
   const events: TaskPyEvent[] = [];
 
-  for (const msg of effective.messages) {
+  for (const msg of messages) {
     const parts = partsByMsg.get(msg.id) ?? [];
     // First emit any text the message produced (so turnIndex reflects turns
     // accumulated so far before tool events are recorded).
-    const turn = buildTextTurn(msg, parts, effective.compactSummaryMessageId);
+    const turn = buildTextTurn(msg, parts, summaryIds);
     if (turn) turns.push(turn);
 
     // Then scan for Bash tool parts carrying task.py commands.

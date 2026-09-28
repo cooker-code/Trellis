@@ -42,7 +42,10 @@ function setupRepo(tmp: string): void {
 }
 
 function runTask(repo: string, ...args: string[]) {
-  return spawnSync("python3", [".trellis/scripts/task.py", ...args], {
+  const commandArgs = args[0] === "create"
+    ? [args[0], args[1], "--description", "Verify Story parent naming", ...args.slice(2)]
+    : args;
+  return spawnSync("python3", [".trellis/scripts/task.py", ...commandArgs], {
     cwd: repo,
     encoding: "utf-8",
   });

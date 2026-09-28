@@ -84,7 +84,7 @@ describe("PRD contract checker", () => {
     execFileSync("git", ["init", "-q"], { cwd: root });
     const result = spawnSync(
       process.platform === "win32" ? "python" : "python3",
-      [".trellis/scripts/task.py", "create", "PRD probe", "--slug", `prd-${language}`, "--assignee", "probe", "--no-start"],
+      [".trellis/scripts/task.py", "create", "PRD probe", "--description", "Verify the generated PRD contract", "--slug", `prd-${language}`, "--assignee", "probe", "--no-start"],
       { cwd: root, encoding: "utf8", env: { ...process.env, TRELLIS_LANGUAGE: language } },
     );
     expect(result.status, result.stderr).toBe(0);

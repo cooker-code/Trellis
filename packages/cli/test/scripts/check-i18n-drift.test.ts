@@ -316,8 +316,8 @@ describe("workflow i18n structural parity", () => {
 
   it("reports a platform marker mismatch", () => {
     const mutated = englishWorkflow.replace(
-      "[codex-inline, Kilo, Antigravity, Devin]",
-      "[codex-inline, Kilo, Devin]",
+      "[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]",
+      "[codex-inline, Kilo, Devin, DeepSeek Harness]",
     );
 
     expect(
