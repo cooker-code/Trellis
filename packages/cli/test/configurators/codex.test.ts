@@ -6,6 +6,7 @@ import {
   extractCodexAgentModelKeys,
   applyCodexAgentModelKeys,
   preserveCodexAgentModelKeys,
+  collectCodexTemplates,
 } from "../../src/configurators/codex.js";
 import { getAllAgents } from "../../src/templates/codex/index.js";
 
@@ -247,5 +248,25 @@ describe("codex agent toml templates", () => {
       expect(agent.content).not.toMatch(/^model = "/m);
       expect(agent.content).not.toMatch(/^model_reasoning_effort = "/m);
     }
+  });
+});
+
+describe("Codex generated finish-work skill", () => {
+  it("keeps the delivery-status gate in English and Chinese active skills", () => {
+    const english = collectCodexTemplates("en").get(
+      ".agents/skills/trellis-finish-work/SKILL.md",
+    );
+    const chinese = collectCodexTemplates("zh").get(
+      ".agents/skills/trellis-finish-work/SKILL.md",
+    );
+
+    expect(english).toContain(
+      "task.py delivery-status <task-name> --json",
+    );
+    expect(english).toContain("Verify delivery, then archive task(s)");
+    expect(chinese).toContain(
+      "task.py delivery-status <task-name> --json",
+    );
+    expect(chinese).toContain("核对交付状态，再归档 Task");
   });
 });

@@ -42,7 +42,24 @@ git status --porcelain
   > “提示：Task 范围外有其他变更文件——将它们留给其他窗口：`<list>`。”
 - **确实无法判断**——只询问用户一次：“`<list>` 是我忘记提交的当前 Task 工作，还是另一个窗口的？（提交 / 忽略）”——然后按回答路由。
 
-## Step 3：归档 Task
+## Step 3：核对交付状态，再归档 Task
+
+归档前运行：
+
+```bash
+{{PYTHON_CMD}} ./.trellis/scripts/task.py delivery-status <task-name> --json
+```
+
+`uncommitted` 应返回 Phase 3.4，并使用回执中的工作目录路径和任务分支。
+对于 `integration_pending`，只询问用户一次是本地合并、创建合并请求
+还是保留；默认不进行 Git 写入、push 或清理。任何已授权选择后都要重新读取
+回执。遇到 `integration_blocked` 和 `committed` 时停止；`retained`、
+`integrated` 与 `cleanup_pending` 才可以归档。完成 `no_code_change`
+Task 前需取得非代码验收；`unavailable` 仅可用于历史非 Git／无代码 Task。
+清理需要单独授权。最终交接须说明代码位置、任务提交、目标分支、集成状态、
+远端状态、工作目录/分支清理状态和下一步动作。
+
+## Step 4：归档 Task
 
 ```bash
 {{PYTHON_CMD}} ./.trellis/scripts/task.py archive <task-name>
@@ -52,7 +69,7 @@ git status --porcelain
 
 如果没有当前 Task，且用户也没有确认任何额外清理项，则跳过此步骤。
 
-## Step 4：记录 Session 日志
+## Step 5：记录 Session 日志
 
 ```bash
 {{PYTHON_CMD}} ./.trellis/scripts/add_session.py \
