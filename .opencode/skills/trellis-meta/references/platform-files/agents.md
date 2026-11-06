@@ -1,26 +1,30 @@
-# Agents
+# 代理商
 
-Trellis agent files define specialized roles. Common Trellis agents in a user project are:
+Trellis agent 文件定义专门的角色。用户项目中常见的 Trellis agents 有：
 
 - `trellis-research`
 - `trellis-implement`
 - `trellis-check`
 
-File locations and formats differ by platform, but responsibility boundaries should stay consistent.
+文件位置和格式因平台而异，但责任边界应保持一致。
 
-## Agent Responsibilities
+## 代理人的责任
 
-| Agent | Responsibility |
+| 代理人 | 责任 |
 | --- | --- |
-| `trellis-research` | Investigate the question and write findings into the current task's `research/`. |
-| `trellis-implement` | Implement against `prd.md`, optional `design.md` / `implement.md`, `implement.jsonl`, and related spec/research. |
-| `trellis-check` | Review changes, fix discovered issues, and run necessary checks. |
+| `trellis-research` | 调查问题并将调查结果写入当前 task 的 `research/` 中。 |
+| `trellis-implement` | 针对 `prd.md`、可选 `design.md` / `implement.md`、`implement.jsonl` 和相关 spec/research 实施。 |
+| `trellis-check` | 检查更改、修复发现的问题并运行必要的检查。 |
 
-Agent files should not become generic chat prompts. They should define input sources, write boundaries, whether code may be changed, and how results are reported.
+代理文件不应成为通用聊天 prompts。他们应该定义输入源、编写边界、代码是否可以更改以及如何报告结果。
 
-## Common Paths
+## Channel runtime agents
 
-| Platform | Agent path |
+`.trellis/agents/{check,implement}.md` 是平台无关的 channel runtime 定义，由 `trellis channel spawn --agent <name>` 加载；它们可编辑，`trellis update` 会补回缺失文件。它们不同于 `.claude/agents/`、`.cursor/agents/` 等逐平台 agent 文件：编辑后者**不会**改变 channel worker 行为。
+
+## 通用路径
+
+| 平台 | 代理路径 |
 | --- | --- |
 | Claude Code | `.claude/agents/trellis-*.md` |
 | Cursor | `.cursor/agents/trellis-*.md` |
@@ -31,53 +35,55 @@ Agent files should not become generic chat prompts. They should define input sou
 | Qoder | `.qoder/agents/trellis-*.md` |
 | CodeBuddy | `.codebuddy/agents/trellis-*.md` |
 | Factory Droid | `.factory/droids/trellis-*.md` |
-| Pi Agent | `.pi/agents/trellis-*.md` |
-| Reasonix | `.reasonix/skills/trellis-*/SKILL.md` (subagent frontmatter) |
+| Pi代理 | `.pi/agents/trellis-*.md` |
+| Reasonix | `.reasonix/skills/trellis-*/SKILL.md`（subagent frontmatter） |
 | ZCode | `.zcode/agents/trellis-*.md` |
-| Kimi Code | `.kimi-code/agents/trellis-*.md` (custom sub-agents; the same prompts also ship as `.kimi-code/skills/trellis-*/SKILL.md`) |
+| Kimi Code | `.kimi-code/agents/trellis-*.md`（自定义子 Agent 定义）；同一 prompts 也位于 `.kimi-code/skills/trellis-*/SKILL.md`，可派发给内置 `coder`（包括需要用文件编辑工具持久化发现的 research） |
+| DeepSeek Harness | `.dsh/skills/trellis-agent-*/SKILL.md`（作为仅供 child 使用的角色 skills；可选 `trellis_wait` 支持可继续的后台结算；没有它时，从一开始以 `run_in_background: false` 派发每个 child） |
 
-GitHub Copilot agent/prompt support is provided by a combination of directories such as `.github/agents/`, `.github/prompts/`, and `.github/skills/`; inspect the files actually generated in the user project.
+GitHub Copilot agent/prompt 支持由 `.github/agents/`、`.github/prompts/` 和 `.github/skills/` 等目录组合提供；检查用户项目中实际生成的文件。
 
-Main-session workflow platforms such as Kilo, Antigravity, and Devin may not have Trellis sub-agent files. They usually rely on workflows/skills to guide the main session.
+主会话 workflow 平台（例如 Kilo、Antigravity 和 Devin）可能没有 Trellis 子 agent 文件。他们通常依靠工作流程/skills 来指导主要会话。
 
-## Two Context Loading Modes
+## 两种上下文加载模式
 
-### hook push
+### hook 推送
 
-The platform hook injects task context before the agent starts. The agent file itself can focus more on responsibilities and boundaries.
+平台 hook 在 agent 启动之前注入 task 上下文。 agent 文件本身可以更多地关注职责和边界。
 
-Common on platforms that support agent hooks.
+在支持 agent hooks 的平台上常见。
 
-### agent pull
+### agent 拉
 
-The agent file instructs the agent to read after startup:
+agent 文件指示 agent 在启动后读取：
 
 - `python3 ./.trellis/scripts/task.py current --source`
-- `implement.jsonl` or `check.jsonl`
-- spec/research files referenced by JSONL
-- current task `prd.md`
-- `design.md` if present
-- `implement.md` if present
+- `implement.jsonl` 或 `check.jsonl`
+- spec/JSONL 引用的研究文件
+- 当前 task `prd.md`
+- `design.md` 如果存在
+- `implement.md` 如果存在
 
-This mode fits platforms whose hooks cannot reliably rewrite sub-agent prompts.
+此模式适合 hooks 无法可靠地重写子 agent prompts 的平台。
 
-## Local Change Scenarios
+## 局部变化场景
 
-| User need | Edit location |
+| 用户需求 | 编辑位置 |
 | --- | --- |
-| Implement agent must follow extra restrictions | The platform's `trellis-implement` agent file. |
-| Check agent must run project-specific commands | `trellis-check` agent file, and `.trellis/spec/` if needed. |
-| Research agent must output a fixed format | `trellis-research` agent file. |
-| Agent cannot read task context | Agent prelude or `inject-subagent-context` hook. |
-| Add a project-specific agent | Platform agent directory + related workflow/command/skill entry point. |
+| 实施 agent 必须遵循额外的限制 | 平台的 `trellis-implement` agent 文件。 |
+| 检查 agent 必须运行项目特定的 commands | `trellis-check` agent 文件，以及 `.trellis/spec/`（如果需要）。 |
+| 研究 agent 必须输出固定格式 | `trellis-research` agent 文件。 |
+| 代理无法读取 task 上下文 | 特工前奏或`inject-subagent-context` hook。 |
+| 添加项目特定的 agent | 平台agent目录+相关workflow/command/skill入口点。 |
 
-## Modification Principles
+## 修改原则
 
-1. **Keep responsibilities single-purpose**. Do not mix research, implement, and check responsibilities into one agent.
-2. **Specify the read order**. Agents must know to start from the active task, read jsonl/spec context, then read `prd.md`, `design.md` if present, and `implement.md` if present.
-3. **Specify write boundaries**. Research usually only writes `research/`; implement can write code; check can fix issues.
-4. **Keep semantics synchronized in multi-platform projects**. If the user configured Claude, Codex, and Cursor together, decide whether changes to one platform's agent also need to be applied to others.
+1. **保持职责单一目的**。不要将研究、实施和检查职责混入一个 agent 中。
+2. **指定读取顺序**。代理必须知道从活动的 task 开始，读取 jsonl/spec 上下文，然后读取 `prd.md`、`design.md`（如果存在）和 `implement.md`（如果存在）。
+3. **指定写入边界**。研究通常只写`research/`；实现可以编写代码；检查可以解决问题。
+4. **在多平台项目中保持语义同步**。如果用户同时配置了 Claude、Codex 和 Cursor，请确定对一个平台的 agent 的更改是否也需要应用于其他平台。
+5. **区分 channel 与平台角色**。要改 channel worker 时编辑 `.trellis/agents/<name>.md`，而不是把逐平台 agent 当作其替代品。
 
-## Do Not Default To Editing Upstream Templates
+## 不要默认编辑上游模板
 
-Local AI should default to modifying platform agent files inside the user project. Discuss upstream template source only when the user explicitly wants to contribute the change back to Trellis.
+本地 AI 应默认修改用户项目内的平台 agent 文件。仅当用户明确希望将更改贡献回 Trellis 时，才讨论上游模板源。

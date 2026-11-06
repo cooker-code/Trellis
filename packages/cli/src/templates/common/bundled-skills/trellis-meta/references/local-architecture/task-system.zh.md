@@ -113,7 +113,7 @@ PRD 按顺序保留 `Goal`、`Requirements` 和 `User-visible Outcomes`。Goal �
 - 包括 spec 和研究文件。
 - 不要包含将要修改的代码文件。
 - 不要将聊天中的临时结论视为唯一的背景。
-- 种子行没有 `file` 字段；他们仅使用 prompt 和 AI 来填写真实条目。
+- 不含 `file` 字段的行会被 reader 跳过。旧的 `{"_example": ...}` 占位行会被 `task.py validate` 拒绝；应删除它们。两种情况不同：前者只是 reader 忽略，后者是校验错误。
 
 ## 常用命令
 

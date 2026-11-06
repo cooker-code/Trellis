@@ -40,10 +40,10 @@
 | 类别 | 示例路径 | 目的 |
 | --- | --- | --- |
 | hooks | `.claude/hooks/`、`.codex/hooks/`、`.cursor/hooks/` | 注入会话上下文、workflow 状态和子agent 上下文。 |
-| 设置 | `.claude/settings.json`、`.codex/hooks.json`、`.qoder/settings.json` | 告诉平台何时运行 hooks 或插件。 |
-| agents | `.claude/agents/`、`.codex/agents/`、`.kiro/agents/` | 定义 agents，例如 `trellis-research`、`trellis-implement` 和 `trellis-check`。 |
-| skills | `.claude/skills/`、`.agents/skills/`、`.qoder/skills/` | 自动触发或可由 AI 读取的技能。 |
-| commands/prompts/工作流程 | `.cursor/commands/`、`.github/prompts/`、`.windsurf/workflows/` | 显式用户调用的 command 或 workflow 入口点。 |
+| 设置 | `.claude/settings.json`、`.codex/hooks.json`、`.qoder/settings.json`、`.trae/hooks.json` | 告诉平台何时运行 hooks 或插件。 |
+| agents | `.claude/agents/`、`.codex/agents/`、`.kiro/agents/`、`.zcode/agents/` | 定义 agents，例如 `trellis-research`、`trellis-implement` 和 `trellis-check`。 |
+| skills | `.claude/skills/`、`.agents/skills/`、`.qoder/skills/`、`.zcode/skills/` | 自动触发或可由 AI 读取的技能。 |
+| commands/prompts/工作流程 | `.cursor/commands/`、`.github/prompts/`、`.devin/workflows/`、`.zcode/commands/` | 显式用户调用的 command 或 workflow 入口点。 |
 
 修改平台目录时，还要确认 `.trellis/workflow.md` 是否仍然描述相同的流程。
 
@@ -58,6 +58,8 @@
 | 文件不再是当前模板 | 根据迁移规则，它可以被删除、重命名或保留。 |
 
 当 AI 自定义本地 Trellis 文件时，不需要手动维护哈希值。 Trellis update 将结果识别为“由用户修改”是正常的。
+
+Task 上下文清单（`implement.jsonl` 和 `check.jsonl`）不是模板哈希记录。读取器会跳过没有 `file` 字段的行；旧的 `{"_example": ...}` 占位行会让 `task.py validate` 失败，必须删除而不能作为示例保留。
 
 ## 本地定制边界
 

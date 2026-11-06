@@ -5,7 +5,7 @@
 因此，当 AI 使用此 skill 时，默认的自定义目标是用户项目内的本地文件：
 
 - `.trellis/`：workflow、tasks、specs、内存、脚本和 runtime 状态。
-- 平台目录：`.claude/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、 `.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.kilocode/`、`.agent/`、`.windsurf/` 和类似目录。
+- 平台目录：`.claude/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、`.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.reasonix/`、`.kilocode/`、`.agent/`、`.devin/`、`.zcode/` 和类似目录。
 - 共享 skill 层：`.agents/skills/`。
 
 不要默认引导用户分叉 Trellis CLI 存储库。仅当用户明确表示想要更改 Trellis 上游源代码、发布 npm 包或贡献 PR 时，才将上游源代码视为操作目标。

@@ -13,6 +13,8 @@
 
 Trellis workflow skills 通常共享一组语义：头脑风暴、开发前、检查、更新spec、中断循环。多文件内置skills如`trellis-meta`使用分层引用。
 
+内置多文件 skills（`trellis-meta`、`trellis-spec-bootstrap`、`trellis-session-insight`、`trellis-channel`）由 `packages/cli/src/templates/common/index.ts` 的 `getBundledSkillTemplates()` 自动派发到每个平台 skill root。上游在 `packages/cli/src/templates/common/bundled-skills/` 新增目录后，下一次 `trellis update` 会将它写入各平台；不要把团队私有规则放进这些会被更新覆盖的目录。
+
 ## 通用路径
 
 | 平台 | 常用条目 |
@@ -21,7 +23,7 @@ Trellis workflow skills 通常共享一组语义：头脑风暴、开发前、�
 | Cursor | `.cursor/skills/`、`.cursor/commands/` |
 | OpenCode | `.opencode/skills/`、`.opencode/commands/` |
 | Codex | `.agents/skills/`、`.codex/skills/` |
-| 公斤 | `.kilocode/skills/`、`.kilocode/workflows/` |
+| Kilo | `.kilocode/skills/`、`.kilocode/workflows/` |
 | Kiro | `.kiro/skills/` |
 | Gemini CLI | `.agents/skills/`、`.gemini/commands/` |
 | Antigravity | `.agent/skills/`、`.agent/workflows/` |
@@ -83,5 +85,6 @@ trellis-meta/
 2. **使触发器描述具体**。过于宽泛的描述可能会误触发；太窄的可能无法触发。
 3. **跨平台保持相同的语义一致**。文件格式可以不同，但​​行为描述应该匹配。
 4. **将项目特定的功能放入本地 skills**。不要将团队私有流放入公共 `trellis-meta` 中。
+5. **task 状态不放入入口文件**。它属于 `.trellis/tasks/` 和 `.trellis/.runtime/`；command、prompt 和 workflow 应读取实际本地 task 状态。
 
 如果用户只想让本地 AI 多知道一项项目规则，通常会创建一个项目本地 skill 或更新 `.trellis/spec/` 而不是更改 Trellis 内置 workflow skill。

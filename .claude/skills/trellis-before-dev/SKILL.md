@@ -1,51 +1,51 @@
 ---
 name: trellis-before-dev
-description: "Discovers and injects project-specific coding guidelines from .trellis/spec/ before implementation begins. Reads spec indexes, pre-development checklists, and shared thinking guides for the target package. Use when starting a new coding task, before writing any code, switching to a different package, or needing to refresh project conventions and standards."
+description: "在实现开始前发现并注入 .trellis/spec/ 中的项目专属编码规范。读取目标包的 Spec 索引、开发前检查清单和共享思考指南。适用于开始新的编码任务、编写代码前、切换包或需要刷新项目约定与标准时。"
 ---
 
-Read the relevant development guidelines before starting your task.
+在开始 task 前读取相关开发规范。
 
-Execute these steps:
+执行以下步骤：
 
-1. **Read current task artifacts**:
-   - `prd.md` for requirements and acceptance criteria
-   - `design.md` if present for technical design
-   - `implement.md` if present for execution order and validation plan
+1. **读取当前 Task 产物**：
+   - `prd.md`：面向人的“目标、需求、用户可见结果”合同
+   - `design.md`（如存在）：技术设计
+   - `implement.md`（如存在）：执行顺序和验证计划
 
-2. **Discover packages and their spec layers**:
+2. **发现包及其 Spec 层**：
    ```bash
    python3 ./.trellis/scripts/get_context.py --mode packages
    ```
 
-3. **Identify which specs apply** to your task based on:
-   - Which package you're modifying (e.g., `cli/`, `docs-site/`)
-   - What type of work (backend, frontend, unit-test, docs, etc.)
-   - Any spec/research paths referenced by the task artifacts
+3. 根据以下信息**判断哪些 specs 适用于当前 Task**：
+   - 正在修改哪个包（例如 `cli/`、`docs-site/`）
+   - 工作类型（后端、前端、单元测试、文档等）
+   - Task 产物中引用的任何 Spec/调研路径
 
-4. **Read the spec index** for each relevant module:
+4. **读取每个相关模块的 Spec 索引**：
    ```bash
    cat .trellis/spec/<package>/<layer>/index.md
    ```
-   Follow the **"Pre-Development Checklist"** section in the index.
+   遵循索引中的 **“开发前检查清单”** 部分。
 
-5. **Read the specific guideline files** listed in the Pre-Development Checklist that are relevant to your task. The index is NOT the goal — it points you to the actual guideline files (e.g., `error-handling.md`, `conventions.md`, `mock-strategies.md`). Read those files to understand the coding standards and patterns.
+5. **读取开发前检查清单中列出的、与 Task 相关的具体规范文件**。索引不是终点——它会指向真正的规范文档（例如 `error-handling.md`、`conventions.md`、`mock-strategies.md`）。阅读这些文件，理解编码标准和项目模式。
 
-6. **Always read shared guides**:
+6. **始终读取共享指南**：
    ```bash
    cat .trellis/spec/guides/index.md
    ```
 
-7. **For a non-trivial task, state the change boundary before writing code.** Non-trivial means it touches more than one file, crosses a layer, changes a public interface, or edits code you did not just write. Write down:
-   - the smallest behavior gap between what happens now and what should happen
-   - where that behavior actually lives (not where it is easiest to intercept)
-   - which files you expect to change, and why each one is necessary
-   - what you are explicitly not doing in this task
-   - if a local refactor is needed, how you will show it did not change behavior
+7. **对于非简单 Task，在编写代码前先说明变更边界。** 非简单 Task 是指它会修改多个文件、跨越层级、变更公开接口，或编辑你并非刚刚编写的代码。写明：
+   - 当前行为与应有行为之间最小的缺口
+   - 该行为实际所在的位置（而非最容易拦截它的位置）
+   - 预计修改的文件，以及每个文件为何必要
+   - 本 Task 明确不做的内容
+   - 如果需要本地重构，如何证明它没有改变行为
 
-   A small, well-scoped change does not need this — do it directly.
+   小而范围明确的变更不需要这一步，可以直接实施。
 
-   If the real scope turns out to be clearly larger than this, say so and why before continuing. Do not widen the change on your own.
+   如果实际范围显然更大，在继续前说明原因；不要自行扩大变更范围。
 
-8. Understand the coding standards and patterns you need to follow, then proceed with your development plan.
+8. 理解需要遵循的编码标准和模式，然后再开始开发计划。
 
-This step is **mandatory** before writing any code.
+此步骤在编写任何代码前都是**强制要求**。

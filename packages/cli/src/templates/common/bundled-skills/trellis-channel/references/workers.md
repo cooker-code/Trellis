@@ -30,6 +30,10 @@ Key `spawn` flags:
 - `--cwd <path>` — worker working directory (also the jail root for `--file`/`--jsonl`).
 - `--model <id>` — model override.
 - `--resume <id>` — resume an existing claude session / codex thread.
+- `--sandbox <read-only|workspace-write|danger-full-access>` — Codex only;
+  controls its `thread/start` sandbox. `read-only` is for review,
+  `workspace-write` is the default workspace-writing mode, and
+  `danger-full-access` is unrestricted. It does not apply to Claude.
 - `--timeout <duration>` — auto-kill after `30s` / `2m` / `1h`.
 - `--warn-before <duration>` — supervisor_warning lead time (default `5m`; `0ms` disables).
 - `--file <path>` (repeatable, glob-supported) — inject file content into the system prompt.
@@ -128,11 +132,12 @@ matching event; timeout exits with code **124** and prints
 
 ## Soft Interrupt — `interrupt`
 
-`channel interrupt` is the cooperative redirect: it appends an `interrupt`
-event (reason `"user"`) and, where the adapter supports it, issues a
-provider-level turn interrupt with a replacement instruction. Use it when the
-worker should drop its current turn and act on new input immediately, without
-losing its session.
+`channel interrupt` is the cooperative redirect: it first appends an
+`interrupt_requested` event (reason `"user"`) and, where the adapter supports
+it and the target worker is non-terminal, issues a provider-level turn
+interrupt with a replacement instruction. After an actual attempt it appends
+an `interrupted` event. Use it when the worker should drop its current turn
+and act on new input immediately, without losing its session.
 
 ```bash
 echo "Stop refactoring the parser — switch to fixing the failing test in src/foo.ts" \
@@ -146,18 +151,18 @@ Flags:
 - `--scope <project|global>` — channel scope.
 - `--stdin` / `--text-file <path>` / `[text]` — replacement instruction body.
 
-The appended event has `kind: "interrupt"` — downstream `wait` / `messages`
-filters can subscribe with `--kind interrupt` to react to redirections (e.g.
-to log the rerouting, or to gate other workers behind a coordinator's
-correction).
+The request appends `interrupt_requested`; if the CLI actually attempts the
+interrupt, it also appends `interrupted`. Downstream users can observe them
+with `wait --kind interrupt_requested,interrupted` or
+`messages --kind interrupted`.
 
 For low-priority hints that should wait for the worker's next turn, send a
-plain tagged message instead:
+plain message instead:
 
 ```bash
 echo "Check this when you reach the next turn." \
   | trellis channel send impl-task --as dispatcher --to codex-impl \
-      --stdin --tag question
+      --stdin
 ```
 
 ## Hard Interrupt — `kill` + `--resume`

@@ -1,78 +1,78 @@
-# Change Local Context Loading
+# 更改本地上下文加载
 
-Context loading determines when AI reads workflow, task, spec, research, workspace, and git status. Read this page when the user says "AI does not know the current task," "the agent did not read specs," or "there is too much/too little context."
+上下文加载确定 AI 何时读取 workflow、task、spec、研究、工作区和 git 状态。当用户说“AI 不知道当前的 task”、“agent 没有读取 specs”或“上下文太多/太少”时，请阅读此页面。
 
-## Read These Files First
+## 首先阅读这些文件
 
 1. `.trellis/workflow.md`
 2. `.trellis/scripts/get_context.py`
 3. `.trellis/scripts/common/session_context.py`
 4. `.trellis/scripts/common/task_context.py`
 5. `.trellis/scripts/common/active_task.py`
-6. Current platform hooks or agent files
-7. The current task's `implement.jsonl` / `check.jsonl`
+6. 当前平台 hooks 或 agent 文件
+7. 当前 task 的 `implement.jsonl` / `check.jsonl`
 
-## Context Sources
+## 上下文来源
 
-| Source | Purpose |
+| 来源 | 目的 |
 | --- | --- |
-| `.trellis/workflow.md` | Workflow and next-action hints. |
-| `.trellis/tasks/<task>/prd.md` | Current task requirements. |
-| `.trellis/tasks/<task>/design.md` | Complex task technical design. |
-| `.trellis/tasks/<task>/implement.md` | Complex task execution plan. |
-| `.trellis/tasks/<task>/implement.jsonl` | Spec/research to read before implementation. |
-| `.trellis/tasks/<task>/check.jsonl` | Spec/research to read during checking. |
-| `.trellis/spec/` | Project specs. |
-| `.trellis/workspace/` | Session records. |
-| git status | Current working tree changes. |
+| `.trellis/workflow.md` | 工作流程和下一步操作提示。 |
+| `.trellis/tasks/<task>/prd.md` | 当前 task 要求。 |
+| `.trellis/tasks/<task>/design.md` | 复杂的 task 技术设计。 |
+| `.trellis/tasks/<task>/implement.md` | 复杂的 task 执行计划。 |
+| `.trellis/tasks/<task>/implement.jsonl` | 实施前要阅读的规范/研究。 |
+| `.trellis/tasks/<task>/check.jsonl` | 检查期间要阅读的规范/研究。 |
+| `.trellis/spec/` | 项目specs。 |
+| `.trellis/workspace/` | 会话记录。 |
+| git 状态 | 当前工作树发生变化。 |
 
-## Common Needs And Edit Points
+## 常见需求及编辑要点
 
-| Need | Edit point |
+| 需要 | 编辑点 |
 | --- | --- |
-| Inject more/less information in new sessions | `session_context.py` or the platform `session-start` hook. |
-| Change hints on each user input | `[workflow-state:STATUS]` block in `.trellis/workflow.md`. The `inject-workflow-state` hook is parser-only and reads the block verbatim. |
-| Agent did not read specs | Task JSONL, agent prelude, `inject-subagent-context` hook. |
-| Active task is lost | `active_task.py` and platform session identity propagation. |
-| Change JSONL validation rules | `task_context.py`. |
+| 在新会话中注入更多/更少的信息 | `session_context.py` 或平台 `session-start` hook。 |
+| 更改每个用户输入的提示 | `[workflow-state:STATUS]` 块位于 `.trellis/workflow.md` 中。 `inject-workflow-state` hook 仅用于解析器并逐字读取块。 |
+| 代理未读取 _​​_TRELLIS_TOKEN_000__ | 任务 JSONL、agent 前奏、`inject-subagent-context` hook。 |
+| 活动 task 丢失 | `active_task.py` 和平台会话身份传播。 |
+| 更改 JSONL 验证规则 | `task_context.py`。 |
 
-## JSONL Rules
+## JSONL 规则
 
-`implement.jsonl` / `check.jsonl` are the key context loading interface:
+`implement.jsonl` / `check.jsonl` 是关键的上下文加载接口：
 
 ```jsonl
 {"file": ".trellis/spec/backend/index.md", "reason": "Backend conventions"}
 {"file": ".trellis/tasks/04-28-x/research/api.md", "reason": "API research"}
 ```
 
-Include only spec/research files. Do not put code files that will be modified into these manifests; agents read code files themselves during implementation.
+仅包含 spec/research 文件。不要将要修改的代码文件放入这些清单中； agents 在实现过程中自行读取代码文件。
 
-## Change Session Context
+## 更改会话上下文
 
-If the user wants every new session to see more project state, edit:
+如果用户希望每个新会话都能看到更多项目状态，请编辑：
 
 - `.trellis/scripts/common/session_context.py`
-- the corresponding platform `session-start` hook
+- 对应平台 `session-start` hook
 
-Context cannot grow without bound. Prefer injecting indexes and paths so the AI can read detailed files on demand.
+上下文不能无限制地增长。更喜欢注入索引和路径，以便 AI 可以按需读取详细文件。
 
-## Change Sub-Agent Context
+## 更改子代理上下文
 
-First determine which mode the platform uses:
+首先确定平台采用哪种模式：
 
-- hook push: edit the `inject-subagent-context` hook.
-- agent pull: edit the read steps in the corresponding `trellis-implement` / `trellis-check` agent file.
+- hook 推送：编辑 `inject-subagent-context` hook。
+- agent pull：编辑对应`trellis-implement` / `trellis-check` agent文件中的读取步骤。
 
-In both modes, make sure the agent ultimately reads:
+在这两种模式下，请确保 agent 最终显示为：
 
-1. active task
-2. the corresponding JSONL
-3. spec/research referenced by the JSONL
+1. 活跃 task
+2. 对应的 JSONL
+3. spec/JSONL 引用的研究
 4. `prd.md`
-5. `design.md` if present
-6. `implement.md` if present
+5. `design.md` 如果存在
+6. `implement.md` 如果存在
 
-## Troubleshooting Order
+## 故障排除顺序
 
 ```bash
 python3 ./.trellis/scripts/task.py current --source
@@ -81,4 +81,4 @@ python3 ./.trellis/scripts/task.py validate <task>
 python3 ./.trellis/scripts/get_context.py --mode packages
 ```
 
-Confirm the task and JSONL are correct before editing hooks/agents.
+在编辑 hooks/agents 之前，请确认 task 和 JSONL 正确无误。

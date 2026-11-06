@@ -177,8 +177,8 @@ trellis channel interrupt <name> [text]
 
 行为：
 
-- 追加一条 `interrupt` 事件，其中 `reason: "user"`，并带替代指令正文；支持时 supervisor 会在 provider 层中断（Claude `/interrupt`，Codex 回合取消）。
-- 在 stdout 输出追加事件 JSON。
+- 先追加 `interrupt_requested` 事件（`reason: "user"`，带替代指令正文）；支持且目标 worker 非终态时，supervisor 会在 provider 层尝试中断（Claude `/interrupt`，Codex 回合取消），并追加 `interrupted` 事件记录结果。
+- 在 stdout 输出最后一条持久化事件的 JSON。
 
 ---
 
@@ -195,6 +195,8 @@ trellis channel spawn <name>
   [--cwd <path>]
   [--model <id>]
   [--resume <id>]                         # 恢复 session/thread id
+  [--sandbox read-only|workspace-write|danger-full-access]
+                                          # 仅 Codex；默认 workspace-write
   [--timeout <Ns|Nm|Nh>]                  # 到期自动 kill
   [--warn-before <Ns|Nm|Nh>]              # supervisor_warning 提前量
                                           # 默认 5m，0ms 禁用
@@ -213,6 +215,7 @@ trellis channel spawn <name>
 行为：
 
 - provider 会按 adapter registry（`packages/cli/src/commands/channel/adapters/`）校验；当前值为 `claude`、`codex`。
+- `--sandbox` 仅传给 Codex 的 `thread/start`：`read-only` 适合只读审查，`workspace-write`（默认）允许写工作区，`danger-full-access` 给予不受沙箱限制的访问；对 Claude 不适用。
 - worker 在首个 `send --to <worker>` 前保持 inbox-idle。
 - 写入含 `pid`、`provider`、`agent`、`files`、`manifests` 的 `spawned` 事件。
 - OOM guard 优先级：CLI flag → env var（`TRELLIS_CHANNEL_WORKER_IDLE_TIMEOUT`、`TRELLIS_CHANNEL_MAX_LIVE_WORKERS`）→ `.trellis/config.yaml#channel.worker_guard` → 内置默认值。

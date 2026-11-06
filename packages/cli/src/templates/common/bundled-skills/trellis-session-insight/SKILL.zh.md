@@ -68,7 +68,7 @@ trellis mem list --cwd <project-path>
 trellis mem projects   # → list active project cwds, then narrow
 ```
 
-阶段切分（`--phase brainstorm|implement|all`）以 `task.py create` 和 `task.py start` 为边界。复盘当前任务时，`--phase brainstorm` 可恢复规划讨论，`--phase implement` 可恢复执行过程；默认是 `all`。
+阶段切分（`--phase brainstorm|implement|all`）以 `task.py create` 和 `task.py start` 为边界。复盘当前任务时，`--phase brainstorm` 可恢复规划讨论，`--phase implement` 可恢复执行过程；默认是 `all`。OpenCode 不支持此类 task 边界切分：传入 `--phase` 时 CLI 会警告并返回完整会话（等同 `all`）。
 
 ## 触发模式
 

@@ -1,41 +1,41 @@
 ---
 name: trellis-spec-bootstrap
-description: "Bootstrap project-specific Trellis coding specs with a platform-neutral single-agent workflow. Use when creating or refreshing .trellis/spec guidelines, analyzing a codebase with GitNexus, ABCoder, or source inspection, decomposing package/layer spec work, and writing real codebase-backed spec docs without placeholder text."
+description: "使用平台中立的单 agent workflow 引导项目特定的 Trellis 编码 specs。在创建或刷新 .trellis/spec 指南、通过 GitNexus、ABCoder 或源码检查分析代码库、分解包/层 spec 工作，并编写真正由代码库支撑且没有占位文本的 spec 文档时使用。"
 ---
 
-# Trellis Spec Bootstrap
+# Trellis Spec Bootstarp
 
-Use this skill to create or refresh `.trellis/spec/` guidelines from the real codebase. One capable agent owns the full loop: analyze the repository, choose the spec boundaries, write the docs, and verify the result. The workflow does not depend on a specific host, CLI, or agent brand.
+使用此 skill 从真实代码库创建或刷新 `.trellis/spec/` 指南。一个有能力的 agent 拥有完整的循环：分析存储库、选择 spec 边界、编写文档并验证结果。 workflow 不依赖于特定主机、CLI 或 agent 品牌。
 
-## Workflow
+## 工作流程
 
-1. Confirm Trellis is initialized and inspect the current `.trellis/spec/` tree.
-2. Analyze the repository architecture with the best available tools: GitNexus, ABCoder, language tooling, and direct source reads.
-3. Decompose the spec work by package and layer only when that reflects the actual codebase.
-4. Fill or reshape the spec files with concrete patterns, file paths, examples, and anti-patterns from the project.
-5. Verify that the final specs are internally consistent and contain no template placeholders.
+1. 确认 Trellis 已初始化并检查当前 `.trellis/spec/` 树。
+2. 使用最佳可用工具分析存储库架构：GitNexus、ABCoder、语言工具和直接源读取。
+3. 仅当反映实际代码库时，才按包和层分解 spec 工作。
+4. 使用项目中的具体模式、文件路径、示例和反模式填充或重塑 spec 文件。
+5. 验证最终的 specs 内部一致并且不包含模板占位符。
 
-## Reference Routing
+## 参考路由
 
-| Need | Read |
+| 需求 | 参考资料 |
 |------|------|
-| Repository architecture analysis | [references/repository-analysis.md](references/repository-analysis.md) |
-| Spec work decomposition and task planning | [references/spec-task-planning.md](references/spec-task-planning.md) |
-| Writing high-signal Trellis spec files | [references/spec-writing.md](references/spec-writing.md) |
-| GitNexus and ABCoder MCP setup | [references/mcp-setup.md](references/mcp-setup.md) |
+| 存储库架构分析 | [参考资料/repository-analysis.md](references/repository-analysis.md) |
+| 规范工作分解和 task 规划 | [参考资料/spec-task-planning.md](references/spec-task-planning.md) |
+| 写入高信号 Trellis spec 文件 | [参考资料/spec-writing.md](references/spec-writing.md) |
+| GitNexus 和 ABCoder MCP 设置 | [参考资料/mcp-setup.md](references/mcp-setup.md) |
 
-## Operating Rules
+## 操作规则
 
-- Treat templates as starting points, not contracts. Delete, rename, split, or add spec files when the repository calls for it.
-- Prefer source-backed rules over generic advice. Every important recommendation should point at a real file or repeated local pattern.
-- Keep execution single-owner by default. Optional helper agents are an implementation detail, not a requirement or user-visible dependency.
-- Do not write platform-specific instructions unless the target project already standardizes on that platform.
-- Do not leave placeholder text, empty headings, or copied boilerplate in `.trellis/spec/`.
+- 将模板视为起点，而不是合同。当存储库需要时，删除、重命名、拆分或添加 spec 文件。
+- 与一般建议相比，更喜欢来源支持的规则。每个重要的建议都应该指向真实的文件或重复的本地模式。
+- 默认由单一主体负责执行。可选辅助 agents 属于实现细节，不是必需条件，也不是用户可见的依赖。
+- 除非目标项目已经在该平台上标准化，否则不要编写特定于平台的指令。
+- 不要在 `.trellis/spec/` 中留下占位符文本、空标题或复制的样板文件。
 
-## Done Criteria
+## 完成标准
 
-- `.trellis/spec/` describes the project as it exists now.
-- Each relevant package or layer has practical coding guidance with real examples.
-- Non-applicable template sections are removed.
-- `index.md` files match the final spec file set.
-- Any required setup or analysis assumptions are documented in the relevant spec or task notes.
+- `.trellis/spec/` 描述了当前存在的项目。
+- 每个相关的包或层都有实用的编码指南和真实的示例。
+- 不适用的模板部分将被删除。
+- `index.md` 文件与最终 spec 文件集匹配。
+- 任何所需的设置或分析假设都记录在相关的 spec 或 task 注释中。

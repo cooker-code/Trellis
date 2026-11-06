@@ -28,6 +28,7 @@ import {
   implementAgentTemplate,
   checkAgentTemplate,
   configYamlTemplate,
+  getWorkflowTemplate,
 } from "../../src/templates/trellis/index.js";
 
 // =============================================================================
@@ -135,13 +136,20 @@ describe("trellis template constants", () => {
     const repoRoot = fs.existsSync(path.join(process.cwd(), ".trellis"))
       ? process.cwd()
       : path.resolve(process.cwd(), "../..");
+    const config = fs.readFileSync(
+      path.join(repoRoot, ".trellis/config.yaml"),
+      "utf-8",
+    );
+    const language =
+      /^\s*language:\s*["']?([A-Za-z-]+)["']?\s*(?:#.*)?$/m.exec(config)?.[1] ??
+      "en";
     const dogfoodWorkflow = fs.readFileSync(
       path.join(repoRoot, ".trellis/workflow.md"),
       "utf-8",
     );
     const contractPattern = /<!-- prd-contract:START -->[\s\S]*?<!-- prd-contract:END -->/;
     expect(dogfoodWorkflow.match(contractPattern)?.[0]).toBe(
-      workflowMdTemplate.match(contractPattern)?.[0],
+      getWorkflowTemplate(language).match(contractPattern)?.[0],
     );
   });
 

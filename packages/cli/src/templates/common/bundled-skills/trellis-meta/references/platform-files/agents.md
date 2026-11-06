@@ -18,6 +18,14 @@ File locations and formats differ by platform, but responsibility boundaries sho
 
 Agent files should not become generic chat prompts. They should define input sources, write boundaries, whether code may be changed, and how results are reported.
 
+## Channel Runtime Agents
+
+`.trellis/agents/{check,implement}.md` are platform-agnostic channel runtime
+definitions loaded by `trellis channel spawn --agent <name>`. They are
+editable, and `trellis update` backfills a missing copy. They differ from
+per-platform agent files such as `.claude/agents/` and `.cursor/agents/`:
+editing a platform file does **not** change channel-worker behavior.
+
 ## Common Paths
 
 | Platform | Agent path |
@@ -34,7 +42,7 @@ Agent files should not become generic chat prompts. They should define input sou
 | Pi Agent | `.pi/agents/trellis-*.md` |
 | Reasonix | `.reasonix/skills/trellis-*/SKILL.md` (subagent frontmatter) |
 | ZCode | `.zcode/agents/trellis-*.md` |
-| Kimi Code | `.kimi-code/skills/trellis-*/SKILL.md` (agent prompts as skills, dispatched to the built-in `coder`; research needs its file-editing tools to persist findings) |
+| Kimi Code | `.kimi-code/agents/trellis-*.md` custom sub-agent definitions; the same prompts are also skills at `.kimi-code/skills/trellis-*/SKILL.md` for dispatch to the built-in `coder` (including research, which needs file-editing tools to persist findings) |
 | DeepSeek Harness | `.dsh/skills/trellis-agent-*/SKILL.md` (role prompts as child-only skills; optional `trellis_wait` enables continuable background settlement; without it, dispatch every child with `run_in_background: false` from the outset) |
 
 GitHub Copilot agent/prompt support is provided by a combination of directories such as `.github/agents/`, `.github/prompts/`, and `.github/skills/`; inspect the files actually generated in the user project.
@@ -78,6 +86,9 @@ This mode fits platforms whose hooks cannot reliably rewrite sub-agent prompts.
 2. **Specify the read order**. Agents must know to start from the active task, read jsonl/spec context, then read `prd.md`, `design.md` if present, and `implement.md` if present.
 3. **Specify write boundaries**. Research usually only writes `research/`; implement can write code; check can fix issues.
 4. **Keep semantics synchronized in multi-platform projects**. If the user configured Claude, Codex, and Cursor together, decide whether changes to one platform's agent also need to be applied to others.
+5. **Distinguish channel and platform roles**. Change a channel worker through
+   `.trellis/agents/<name>.md`, not by treating a platform agent as its
+   substitute.
 
 ## Do Not Default To Editing Upstream Templates
 

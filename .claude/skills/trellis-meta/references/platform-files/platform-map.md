@@ -1,37 +1,38 @@
-# Platform File Map
+# 平台文件图
 
-This page lists common Trellis file locations in a user project by platform. Whether a platform directory exists in an actual project depends on which `trellis init --<platform>` commands the user ran.
+此页面按平台列出了用户项目中常见的 Trellis 文件位置。实际项目中是否存在平台目录取决于用户运行的是哪个`trellis init --<platform>` commands。
 
-## Matrix
+## 矩阵
 
-| Platform | CLI flag | Main directory | Skill directory | Agent directory | Hooks/extensions |
+| 平台 | CLI 标志 | 主目录 | 技能目录 | 代理名录 | 挂钩/延长件 |
 | --- | --- | --- | --- | --- | --- |
 | Claude Code | `--claude` | `.claude/` | `.claude/skills/` | `.claude/agents/` | `.claude/hooks/` + `.claude/settings.json` |
 | Cursor | `--cursor` | `.cursor/` | `.cursor/skills/` | `.cursor/agents/` | `.cursor/hooks.json` + `.cursor/hooks/` |
 | OpenCode | `--opencode` | `.opencode/` | `.opencode/skills/` | `.opencode/agents/` | `.opencode/plugins/` |
 | Codex | `--codex` | `.codex/` | `.agents/skills/` | `.codex/agents/` | `.codex/hooks/` + `.codex/hooks.json` |
-| Kilo | `--kilo` | `.kilocode/` | `.kilocode/skills/` | Usually none | `.kilocode/workflows/` |
+| Kilo | `--kilo` | `.kilocode/` | `.kilocode/skills/` | 通常没有 | `.kilocode/workflows/` |
 | Kiro | `--kiro` | `.kiro/` | `.kiro/skills/` | `.kiro/agents/` | `.kiro/hooks/` |
 | Gemini CLI | `--gemini` | `.gemini/` | `.agents/skills/` | `.gemini/agents/` | `.gemini/settings.json` + `.gemini/hooks/` |
-| Antigravity | `--antigravity` | `.agent/` | `.agent/skills/` | Usually none | `.agent/workflows/` |
-| Devin | `--devin` | `.devin/` | `.devin/skills/` | Usually none | `.devin/workflows/` |
+| Antigravity | `--antigravity` | `.agent/` | `.agent/skills/` | 通常没有 | `.agent/workflows/` |
+| Devin | `--devin` | `.devin/` | `.devin/skills/` | 通常没有 | `.devin/workflows/` |
 | Qoder | `--qoder` | `.qoder/` | `.qoder/skills/` | `.qoder/agents/` | `.qoder/hooks/` + `.qoder/settings.json` |
 | CodeBuddy | `--codebuddy` | `.codebuddy/` | `.codebuddy/skills/` | `.codebuddy/agents/` | `.codebuddy/hooks/` + `.codebuddy/settings.json` |
 | GitHub Copilot | `--copilot` | `.github/` | `.github/skills/` | `.github/agents/` | `.github/copilot/hooks/` + prompts |
-| Factory Droid | `--droid` | `.factory/` | `.factory/skills/` | `.factory/droids/` | `.factory/hooks/` + settings |
-| Pi Agent | `--pi` | `.pi/` | `.agents/skills/` | `.pi/agents/` | `.pi/extensions/trellis/` (native `trellis_subagent` tool) + `.pi/settings.json` |
+| Factory Droid | `--droid` | `.factory/` | `.factory/skills/` | `.factory/droids/` | `.factory/hooks/` + 设置 |
+| Pi Agent | `--pi` | `.pi/` | `.agents/skills/` | `.pi/agents/` | `.pi/extensions/trellis/`（原生 `trellis_subagent` tool）+ `.pi/settings.json` |
 | Trae IDE | `--trae` | `.trae/` | `.trae/skills/` | `.trae/agents/` | `.trae/hooks/` + `.trae/hooks.json` |
-| Reasonix | `--reasonix` | `.reasonix/` | `.reasonix/skills/` | None — sub-agents are skills with `runAs: subagent` frontmatter | None |
-| ZCode | `--zcode` | `.zcode/` | `.zcode/skills/` | `.zcode/agents/` | `.zcode/hooks/` + `.zcode/config.json` (SessionStart + UserPromptSubmit + PreToolUse Agent/Task); sub-agents use hook-injected context |
-| Grok Build | `--grok` | `.grok/` | `.grok/skills/` | `.grok/agents/` | pull-based prelude (no hooks; flat `.grok/commands/trellis-*.md`) |
-| Kimi Code | `--kimi` | `.kimi-code/` | `.agents/skills/` (shared) + `.kimi-code/skills/` | `.kimi-code/agents/` (custom sub-agents; same prompts also ship as skills) | None (pull-based prelude; no project hooks/settings) |
-| Snow CLI | `--snow` | `.snow/` | `.snow/skills/` | `.snow/agents/` (auto-discovered; primary path) | class-1: auto inject + project agents + `beforeSubAgentStart` (`.snow/hooks/` `session`/`user`/`subagent` modes -> `additionalContext` JSON); no legacy sub-agent JSON; commands `.snow/commands/trellis-*.json` |
+| Reasonix | `--reasonix` | `.reasonix/` | `.reasonix/skills/` | 无——sub-agent 是带 `runAs: subagent` frontmatter 的 Skill | 无 |
+| ZCode | `--zcode` | `.zcode/` | `.zcode/skills/` | `.zcode/agents/` | `.zcode/hooks/` + `.zcode/config.json`（`SessionStart` + `UserPromptSubmit` + `PreToolUse` Agent/Task）；sub-agent 使用 hook 注入的上下文 |
+| Grok Build | `--grok` | `.grok/` | `.grok/skills/` | `.grok/agents/` | pull-based prelude（无 hooks；扁平 `.grok/commands/trellis-*.md`） |
+| Kimi Code | `--kimi` | `.kimi-code/` | `.agents/skills/`（共享）+ `.kimi-code/skills/` | `.kimi-code/agents/`（自定义 sub-agent；同一 prompts 也作为 skills 派发给内置 `coder`） | 无（pull-based prelude；无项目 hooks/settings） |
+| Snow CLI | `--snow` | `.snow/` | `.snow/skills/` | `.snow/agents/`（自动发现的主路径） | class-1：自动注入 + 项目 agents + `beforeSubAgentStart`（`.snow/hooks/` 的 `session` / `user` / `subagent` 模式输出 `additionalContext` JSON）；不使用 legacy sub-agent JSON；commands 为 `.snow/commands/trellis-*.json` |
+| DeepSeek Harness | `--dsh` | `.dsh/` | `.agents/skills/`（共享）+ `.dsh/skills/` | 无——角色 prompt 是 `.dsh/skills/` 下不会冲突的 `trellis-agent-*` skills | Trellis 不安装（拉取式角色；可选 `dsh-trellis` 加入事件驱动等待，否则前台派发） |
 
-## Capability Groups
+## 能力组
 
-### Trellis Sub-Agent Support
+### Trellis 子代理支持
 
-These platforms usually have `trellis-research`, `trellis-implement`, and `trellis-check` files:
+这些平台通常具有 `trellis-research`、`trellis-implement` 和 `trellis-check` 文件：
 
 - Claude Code
 - Cursor
@@ -43,69 +44,70 @@ These platforms usually have `trellis-research`, `trellis-implement`, and `trell
 - CodeBuddy
 - GitHub Copilot
 - Factory Droid
-- Pi Agent
+- Pi代理
 - Trae IDE
-- Reasonix (delivered as skills with `runAs: subagent` under `.reasonix/skills/`, not as a separate `agents/` directory)
+- Reasonix（作为带 `runAs: subagent` 的 skills，位于 `.reasonix/skills/`，不是独立 `agents/` 目录）
 - ZCode
-- Grok Build (`.grok/agents/`; dispatch via `spawn_subagent` with `subagent_type`)
-- Kimi Code (`.kimi-code/agents/`; the same prompts are also delivered as skills under `.kimi-code/skills/`)
-- Snow CLI (`.snow/agents/`; auto-discovered project agents + class-1 hooks)
+- Grok Build（`.grok/agents/`；通过 `spawn_subagent` 并设置 `subagent_type` 派发）
+- Kimi Code（自定义 sub-agent 位于 `.kimi-code/agents/`；同一 prompts 也作为 `.kimi-code/skills/` 下的 skills 派发给内置 `coder`，包括必须持久化文件的 research）
+- Snow CLI（`.snow/agents/`；自动发现的项目 agents + class-1 hooks）
+- DeepSeek Harness（角色 prompts 位于 `.dsh/skills/trellis-agent-*/SKILL.md`；通过可继续的 `subagent` tool 派发）
 
-When changing implementation/check/research behavior, look for the corresponding platform agent files first.
+当更改实现/检查/研究行为时，首先查找相应的平台 agent 文件。
 
-### Native Trellis Sub-Agent Tool
+### 主会议工作流程平台
 
-Some platforms expose a first-class tool that the host runtime understands. The model calls it like any other tool and the host renders progress cards, validates the agent name against `.<platform>/agents/`, and enforces dispatch modes.
-
-- Pi Agent — `trellis_subagent` tool, defined in `.pi/extensions/trellis/index.ts`. Supports `single` / `parallel` / `chain` dispatch modes and emits live `trellis-subagent-progress` events.
-
-When changing sub-agent dispatch behavior on these platforms, edit the extension file, **not** the agent markdown — the agent markdown defines responsibilities, but the host extension owns dispatch, validation, and progress rendering.
-
-### Main-Session Workflow Platforms
-
-These platforms rely more on workflows/skills to guide the main session:
+这些平台更多地依赖工作流程/skills来指导主要会话：
 
 - Kilo
 - Antigravity
 - Devin
 
-When changing behavior, inspect workflows and skills first. Do not assume Trellis sub-agents exist.
+更改行为时，请首先检查工作流程和 skills。不要假设 Trellis 子 agents 存在。
 
-### Shared `.agents/skills/`
+### 原生 Trellis 子 Agent 工具
 
-Codex, Gemini CLI, Pi Agent, and Kimi Code write the shared `.agents/skills/` layer. Some tools that support agentskills.io can also read this directory. If the user wants multiple compatible tools to share one skill, consider `.agents/skills/` first, but do not assume every platform reads it. ZCode keeps Trellis-managed skills under `.zcode/skills/`.
+部分平台向宿主 runtime 暴露一等工具：模型像调用普通工具一样调用，宿主渲染进度卡片、针对 `.<platform>/agents/` 校验 agent 名称，并实施派发模式。
 
-## Decision Rules When Modifying Platform Files
+- Pi Agent：`.pi/extensions/trellis/index.ts` 中的 `trellis_subagent`，支持 `single` / `parallel` / `chain`，并发出实时 `trellis-subagent-progress` 事件。
 
-1. User specified a platform: modify only that platform directory unless shared workflow/spec files must also change.
-2. User says "all platforms should do this": synchronize equivalent entry points platform by platform; do not modify only one directory.
-3. User only says "my AI": inspect the configuration directories that actually exist in the project and infer the current AI platform.
-4. User wants project rules: prefer `.trellis/spec/` or a project-local skill.
-5. User wants Trellis behavior: edit `.trellis/workflow.md` plus platform hooks/agents/skills/commands.
+这类平台要修改子 Agent 派发时，应编辑 extension，不应只改 agent markdown；markdown 定义职责，宿主 extension 才拥有派发、校验和进度渲染。
 
-## When Paths Differ
+### 共享 `.agents/skills/`
 
-Platform ecosystems change, and user projects may already be customized. If this table disagrees with local files, use the actual settings/config in the user project as authoritative:
+Codex、Gemini CLI、Pi Agent、Kimi Code 和 DeepSeek Harness 写入共享 `.agents/skills/` 层。一些支持 agentskills.io 的工具也可以读取该目录。如果用户希望多个兼容工具共享一个 skill，请首先考虑 `.agents/skills/`，但不要假设每个平台都会读取它。ZCode 将 Trellis 管理的 skills 放在 `.zcode/skills/`。
 
-- Check the hook that settings registers.
-- Check the script that a command/prompt/workflow points to.
-- Judge behavior by the read rules currently written in the agent file.
+## 修改平台文件时的决策规则
 
-Do not delete a custom file just because it is not listed in this path table.
+1. 用户指定平台：仅修改该平台目录，除非共享 workflow/spec 文件也必须更改。
+2. 用户说“所有平台都应该这样做”：逐个平台同步等效入口点；不要只修改一个目录。
+3. 用户只说“我的AI”：检查项目中实际存在的配置目录并推断当前的AI平台。
+4. 用户想要项目规则：更喜欢 `.trellis/spec/` 或项目本地 skill。
+5. 用户想要Trellis行为：编辑`.trellis/workflow.md`加上平台hooks/agents/skills/commands。
 
-### `.omp/` — Oh My Pi (OMP)
+## 当路径不同时
 
-Extension-backed platform. OMP native provider auto-discovers all subdirectories.
+平台生态系统发生变化，用户项目可能已经被定制。如果此表与本地文件不一致，请使用用户项目中的实际设置/配置作为权威：
+
+- 检查设置寄存器的hook。
+- 检查 command/prompt/workflow 指向的脚本。
+- 通过当前写入 agent 文件中的读取规则来判断行为。
+
+不要仅仅因为自定义文件未在此路径表中列出而将其删除。
+
+### `.omp/` — Oh My Pi（OMP）
+
+这是扩展驱动的平台。OMP 原生 provider 会自动发现所有子目录。
 
 ```text
 .omp/
-├── commands/          # Slash commands (flat .md)
-├── skills/            # Auto-triggered skills (SKILL.md per dir)
-├── agents/            # Agent definitions (.md)
+├── commands/          # Slash command（扁平 .md）
+├── skills/            # 自动触发的 Skill（每个目录一个 SKILL.md）
+├── agents/            # Agent 定义（.md）
 └── extensions/
     └── trellis/
-        └── index.ts   # Trellis extension (context injection)
+        └── index.ts   # Trellis 扩展（Context 注入）
 ```
 
-No `settings.json` — OMP scans `.omp/` subdirectories automatically.
-No Python hooks — hook-equivalent behavior lives in the TypeScript extension.
+没有 `settings.json`——OMP 会自动扫描 `.omp/` 子目录。
+没有 Python Hook——等价行为位于 TypeScript 扩展中。

@@ -63,7 +63,7 @@ trellis channel spawn cr-foo \
 
 trellis channel send cr-foo --as main --to check --text-file /tmp/cr-brief.md
 trellis channel wait cr-foo --as main --kind done --from check --timeout 15m
-trellis channel messages cr-foo --kind message --from check --tag final_answer
+trellis channel messages cr-foo --kind message --from check
 ```
 
 实施工作使用 `--agent implement`，并发送实施简报。检查工作须包含准确的

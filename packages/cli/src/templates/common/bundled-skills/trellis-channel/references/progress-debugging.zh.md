@@ -87,7 +87,7 @@ trellis channel messages <channel> --raw --kind progress --last 80
 ```bash
 trellis channel wait T --as main --from check --kind done --timeout 15m
 trellis channel wait T --as main --from check,check-cx --kind done --all --timeout 15m
-trellis channel wait T --as worker --tag interrupt --timeout 1h
+trellis channel wait T --as worker --kind interrupt_requested,interrupted --timeout 1h
 trellis channel wait T --as main --thread release-note --action status --timeout 10m
 ```
 
@@ -97,7 +97,7 @@ trellis channel wait T --as main --thread release-note --action status --timeout
 
 每个通道把完整历史保存到 `$CHAN/events.jsonl`。直接 `tail` / `grep` / `jq` 很诱人，但不应成为习惯，尤其**不能**用于论坛通道。
 
-子命令优先的原因：`messages` 已能按 `--kind`、`--from`、`--last`、`--tag`、`--thread`、`--action` 过滤，并提供准确 JSON 的 `--raw`；`wait` 使用同一文件的 EOF 语义，手写 `tail -f | jq` 在负载下会丢事件或错序；`context` 会物化 worker inbox，手工筛选不会尊重 `<worker>.inbox-cursor`。
+子命令优先的原因：`messages` 已能按 `--kind`、`--from`、`--last`、`--thread`、`--action` 过滤，并提供准确 JSON 的 `--raw`；`wait` 使用同一文件的 EOF 语义，手写 `tail -f | jq` 在负载下会丢事件或错序；`context` 会投影保存的上下文条目，手工筛选不会尊重 thread 或 channel 级别的投影。
 
 ### 论坛通道：绝不直接解析 `events.jsonl`
 
@@ -107,16 +107,16 @@ trellis channel wait T --as main --thread release-note --action status --timeout
 
 ```bash
 # 列出论坛中的逻辑线程
-trellis channel forum list <channel>
+trellis channel forum <channel>
 
 # 端到端查看一个线程
-trellis channel thread show <channel> <thread>
+trellis channel thread <channel> <thread>
 
 # 重放一个线程的消息（支持 --raw、--kind、--last）
 trellis channel messages <channel> --thread <thread> --raw --last 100
 
 # 某个 worker 仍待处理的内容
-trellis channel context <channel> --as <worker>
+trellis channel context list <channel>
 ```
 
 只有怀疑 CLI 本身有问题时才直接读取 `events.jsonl`，例如确认事件确实已持久化，或在调试 supervisor 时与 `<worker>.inbox-cursor` 对照；即使如此也不要直接解析论坛的 `events.jsonl`。

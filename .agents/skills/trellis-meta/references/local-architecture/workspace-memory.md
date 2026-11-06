@@ -1,8 +1,8 @@
-# Local Workspace Memory System
+# 本地工作区内存系统
 
-`.trellis/workspace/` stores cross-session memory. Its purpose is to let AI and humans understand what happened before across different windows and different days.
+`.trellis/workspace/` 存储跨会话内存。它的目的是让 AI 和人类了解之前在不同窗口和不同日期发生的事情。
 
-## Directory Structure
+## 目录结构
 
 ```text
 .trellis/workspace/
@@ -13,28 +13,28 @@
     └── journal-2.md
 ```
 
-| File | Purpose |
+| 文件 | 目的 |
 | --- | --- |
-| `.trellis/.developer` | Current developer identity. |
-| `.trellis/workspace/index.md` | Global workspace overview. |
-| `.trellis/workspace/<developer>/index.md` | Session index for a developer. |
-| `.trellis/workspace/<developer>/journal-N.md` | Session journal. |
+| `.trellis/.developer` | 当前的开发者身份。 |
+| `.trellis/workspace/index.md` | 全局工作区概述。 |
+| `.trellis/workspace/<developer>/index.md` | 开发人员的会话索引。 |
+| `.trellis/workspace/<developer>/journal-N.md` | 会议日记。 |
 
-## Developer Identity
+## 开发者身份
 
-Run this the first time:
+第一次运行：
 
 ```bash
 python3 ./.trellis/scripts/init_developer.py <name>
 ```
 
-This creates `.trellis/.developer` and the corresponding workspace directory. The AI should not change developer identity casually; if the identity is wrong, first confirm who is using the current project.
+这将创建 `.trellis/.developer` 和相应的工作空间目录。 AI 不应随意更改开发者身份；如果身份错误，首先确认当前项目是谁在使用。
 
-## Journal
+## 杂志
 
-`journal-N.md` records completed or partially completed work from each session. By default, each journal holds about 2000 lines; after that it rotates to the next file.
+`journal-N.md` 记录每个会话已完成或部分完成的工作。默认情况下，每个日志大约包含 2000 行；之后它会旋转到下一个文件。
 
-Common command for recording a session:
+用于记录会话的通用 command：
 
 ```bash
 python3 ./.trellis/scripts/add_session.py \
@@ -43,29 +43,29 @@ python3 ./.trellis/scripts/add_session.py \
   --commit "abc1234"
 ```
 
-Planning or review work without a commit can also be recorded by using `--no-commit` or an empty commit value.
+还可以使用 `--no-commit` 或空提交值来记录没有提交的计划或审查工作。
 
-## Relationship Between Workspace Memory And Tasks
+## 工作区内存与任务之间的关系
 
-| System | What it stores |
+| 系统 | 它存储什么 |
 | --- | --- |
-| `.trellis/tasks/` | Requirements, design, research, and state for a specific task. |
-| `.trellis/workspace/` | Work records across tasks and sessions. |
-| `.trellis/spec/` | Engineering knowledge preserved as long-term conventions. |
+| `.trellis/tasks/` | 特定 task 的要求、设计、研究和说明。 |
+| `.trellis/workspace/` | 跨 tasks 和会话的工作记录。 |
+| `.trellis/spec/` | 工程知识作为长期惯例保存下来。 |
 
-If information is only useful for the current task, put it in the task directory.  
-If information describes what happened in the current session, put it in the workspace journal.  
-If information should be followed every time code is written in the future, put it in spec.
+如果信息仅对当前 task 有用，则将其放入 task 目录中。
+如果信息描述了当前会话中发生的情况，请将其放入工作区日志中。
+如果以后每次编写代码时都需要遵循信息，则将其放入 spec 中。
 
-## Local Customization Points
+## 本地定制点
 
-| Need | Edit location |
+| 需要 | 编辑位置 |
 | --- | --- |
-| Change maximum journal lines | `max_journal_lines` in `.trellis/config.yaml`. |
-| Change session auto-commit message | `session_commit_message` in `.trellis/config.yaml`. |
-| Change session content format | `.trellis/scripts/add_session.py`. |
-| Change how workspace is displayed in context | `.trellis/scripts/common/session_context.py`. |
+| 更改最大日记帐行数 | `max_journal_lines` 在 `.trellis/config.yaml` 中。 |
+| 更改会话自动提交消息 | `session_commit_message` 在 `.trellis/config.yaml` 中。 |
+| 更改会话内容格式 | `.trellis/scripts/add_session.py`。 |
+| 更改工作区在上下文中的显示方式 | `.trellis/scripts/common/session_context.py`。 |
 
-## AI Usage Rules
+## AI 使用规则
 
-The AI should not treat workspace as the only source of truth. When resuming a task, read the current task first, then use workspace for background. After a task is complete, record important process notes in workspace; if long-term rules emerged, update spec.
+AI 不应将工作空间视为唯一的事实来源。恢复 task 时，首先读取当前的 task，然后使用工作空间作为背景。一个task完成后，在工作空间中记录重要的流程注释；如果出现长期规则，请更新 spec。

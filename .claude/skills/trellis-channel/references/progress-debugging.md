@@ -1,209 +1,140 @@
-# Progress And Debugging
+# 进度与排障
 
-Pretty output is for operators. Raw output is the audit log. Subcommands
-(`forum`, `thread`, `messages`, `context`) are the audit *interface* — reach
-for them before grepping `events.jsonl` by hand.
+美化输出面向操作人员；原始输出才是审计日志。应先使用子命令 `forum`、`thread`、`messages`、`context` 作为审计接口，而不是手工 `grep events.jsonl`。
 
-## Pretty vs `--raw`
+## 美化输出与 `--raw`
 
-`trellis channel messages <channel>` renders a compact, human-readable view:
-timestamps, identities, kind, and a short body. It is meant for operators
-scanning a channel, not for diagnostics.
-
-Pretty output can and will truncate:
-
-- long progress deltas (`text_delta`, partial tool args)
-- tool names and command lines
-- multi-line status fields and structured `detail` blobs
-- forum thread titles past the column budget
-
-When something looks "off" — a worker appears stuck, a progress line ends
-mid-word, an action field shows `...` — switch to `--raw`. Raw mode emits
-one JSON event per line exactly as it lives in `events.jsonl`, so nothing
-is dropped.
+`trellis channel messages <channel>` 给出紧凑、易读的时间、身份、kind 与短正文，适合扫描，不适合诊断。美化输出可能截断长 `text_delta`、部分工具参数、工具名或命令行、多行状态和结构化 `detail`，以及超出列预算的论坛标题。看到进度行中途结束、动作显示 `...` 或 worker 看似异常时，改用 `--raw`；它逐行输出与 `events.jsonl` 相同的 JSON，不会丢字段。
 
 ```bash
-# Pretty (operator view)
+# 美化输出（操作视图）
 trellis channel messages <channel> --kind done --last 10
 trellis channel messages <channel> --kind error --last 10
 
-# Raw (diagnostic view) — one JSON per line
+# 原始输出（诊断视图），每行一个 JSON 事件
 trellis channel messages <channel> --raw --kind progress --last 20
 trellis channel messages <channel> --raw --last 50
 ```
 
-Rule of thumb: never diagnose a worker from a truncated progress line.
+经验法则：绝不依据被截断的进度行诊断 worker。
 
-### Rebuild Streaming Text
+### 重建流式文本
 
-To reconstruct what a model actually streamed during a turn, concatenate
-`detail.text_delta` from progress events:
+要还原模型在一次 turn 中实际流出的内容，拼接 progress 事件的 `detail.text_delta`：
 
 ```bash
 trellis channel messages <channel> --raw --kind progress --last 80 \
   | python3 -c 'import json,sys; [print((json.loads(l).get("detail") or {}).get("text_delta",""), end="") for l in sys.stdin if l.strip()]'
 ```
 
-## Stalled Worker Diagnosis
+## 卡住 worker 的诊断
 
-Symptom: `trellis channel list` shows the worker as running, but no new
-events appear in `messages` and `wait` keeps timing out.
+症状是 `trellis channel list` 显示 worker 仍在运行，但 `messages` 没有新事件且 `wait` 一直超时。按以下顺序排查：
 
-Triage order:
-
-1. **Locate the channel files.** Use `list --all --all-projects` if you are
-   not sure which bucket the channel lives in.
+1. **定位通道文件。** 不确定通道在哪个桶时使用 `list --all --all-projects`。
 
    ```bash
    trellis channel list --all --all-projects
    CHAN=~/.trellis/channels/<bucket>/<channel>
    ```
 
-2. **Confirm the supervisor and worker PIDs are alive.**
+2. **确认 supervisor 与 worker PID 存活。**
 
    ```bash
    cat "$CHAN/<worker>.pid"            # supervisor PID
-   cat "$CHAN/<worker>.worker-pid"     # actual CLI subprocess PID
+   cat "$CHAN/<worker>.worker-pid"     # 实际 CLI 子进程 PID
    ps -p "$(cat "$CHAN/<worker>.pid")"
    ps -p "$(cat "$CHAN/<worker>.worker-pid")"
    ```
 
-   If the supervisor PID is gone but the channel still lists the worker,
-   you have a ghost entry — clean it with
-   `trellis channel kill <name> --as <worker> --force`.
+   supervisor PID 消失但通道仍列出 worker 时，这是 ghost entry；用 `trellis channel kill <name> --as <worker> --force` 清理。
 
-3. **Tail the worker log.** This is the canonical place to see provider /
-   MCP / tool startup output that never makes it onto the channel.
+3. **跟随 worker 日志。** 这是查看不会进入通道的 provider、MCP 或工具启动输出的标准位置。
 
    ```bash
    tail -f "$CHAN/<worker>.log"
    ```
 
-4. **Check the last raw events.** A worker that emitted `progress` but no
-   `message`/`done` is usually mid-stream or blocked on a tool call:
+4. **查看最后原始事件。** 有 `progress` 但没有 `message`/`done` 往往表示仍在流式执行或卡在工具调用：
 
    ```bash
    trellis channel messages <channel> --raw --last 50
    ```
 
-Common "alive but silent" causes:
+常见“存活但沉默”原因：首次 token 前的 provider 冷启动、启动时阻塞的 MCP server、等待挂起子进程的工具结果，或超大 prompt／模型限流；分别查看 worker log 与 provider 侧错误。
 
-- Provider cold start before the first token (long, but eventually moves).
-- A blocking MCP server during startup — visible in the worker log.
-- Worker is waiting for a tool result whose subprocess hung.
-- Prompt is huge / model is rate-limited; check provider-side errors in the
-  worker log.
+## Progress 事件的解释
 
-## Progress Event Interpretation
+`progress` 表示进行中的工作。其形状会随 `action` 变化，但关键字段都位于 `detail`：
 
-A `progress` event represents an in-flight piece of work. Its shape varies
-by `action` field, but the load-bearing fields are always under `detail`:
+- `detail.text_delta`：增量模型输出，可跨事件拼接。
+- `detail.tool_name`、`detail.tool_input`：即将或正在执行的工具调用。
+- `detail.status`：长操作使用的短状态，如 `starting`、`running`、`flushing`、`done`。
+- `detail.action`：语义标签，例如线程 heartbeat 的 `status`。
 
-- `detail.text_delta` — incremental model output (concatenate across events
-  to rebuild the streamed reply).
-- `detail.tool_name`, `detail.tool_input` — tool call about to run or
-  currently running.
-- `detail.status` — short string used by long-running actions
-  (`starting`, `running`, `flushing`, `done`).
-- `detail.action` — semantic label (e.g. `status` for thread heartbeats).
-
-Progress events are **noisy** by design. `wait` ignores them unless you
-pass `--include-progress`. When you do want to see them, prefer:
+progress 天生嘈杂。`wait` 除非指定 `--include-progress` 否则忽略它；确实需要时优先使用：
 
 ```bash
 trellis channel messages <channel> --raw --kind progress --last 80
 ```
 
-A stream that emits progress at a steady cadence but never closes with
-`done`/`error`/`message` is the classic shape of a hung tool call —
-inspect the worker log for the subprocess.
+稳定产生 progress 但从不以 `done` / `error` / `message` 收尾的流，是典型的工具调用挂起形态；检查 worker log 中的子进程。
 
-## Wait Semantics (Quick Reference)
+## `wait` 语义速查
 
-`channel wait` watches `events.jsonl` from EOF and wakes on:
-
-- `message`
-- `done`
-- `error`
-- `killed`
-- `progress` only with `--include-progress`
-
-Useful filters:
+`channel wait` 从 `events.jsonl` 的 EOF 开始观察，遇到以下事件唤醒：`message`、`done`、`error`、`killed`；只有指定 `--include-progress` 才包括 `progress`。
 
 ```bash
 trellis channel wait T --as main --from check --kind done --timeout 15m
 trellis channel wait T --as main --from check,check-cx --kind done --all --timeout 15m
-trellis channel wait T --as worker --tag interrupt --timeout 1h
+trellis channel wait T --as worker --kind interrupt_requested,interrupted --timeout 1h
 trellis channel wait T --as main --thread release-note --action status --timeout 10m
 ```
 
-Exit codes: `0` matched, `124` timeout, `1`/`2` errors. On `wait --all`
-timeout, stderr names the workers still missing.
+退出码：`0` 表示匹配，`124` 表示超时，`1` / `2` 表示错误。`wait --all` 超时时，stderr 会列出仍缺失的 worker。
 
-## Auditing `events.jsonl` — Use Subcommands, Not `grep`
+## 审计 `events.jsonl`：先用子命令，不用 `grep`
 
-Every channel persists its full history at `$CHAN/events.jsonl`. It is
-tempting to `tail` / `grep` / `jq` this file directly during debugging.
-Don't make it a habit, and **never** do it for forum channels.
+每个通道把完整历史保存到 `$CHAN/events.jsonl`。直接 `tail` / `grep` / `jq` 很诱人，但不应成为习惯，尤其**不能**用于论坛通道。
 
-Why subcommands first:
+子命令优先的原因：`messages` 已能按 `--kind`、`--from`、`--last`、`--thread`、`--action` 过滤，并提供准确 JSON 的 `--raw`；`wait` 使用同一文件的 EOF 语义，手写 `tail -f | jq` 在负载下会丢事件或错序；`context` 会投影保存的上下文条目，手工筛选不会尊重 thread 或 channel 级别的投影。
 
-- `messages` already replays the file with filters (`--kind`, `--from`,
-  `--last`, `--tag`, `--thread`, `--action`) and gives you `--raw` for the
-  exact JSON. Anything you would write a one-liner for, `messages` already
-  does.
-- `wait` consumes the same file with EOF semantics — re-implementing that
-  with `tail -f | jq` will drop events under load and misorder them under
-  rotation.
-- `context` materializes a worker's inbox view, including cursor state.
-  Hand-rolled filters do not respect `<worker>.inbox-cursor`.
+### 论坛通道：绝不直接解析 `events.jsonl`
 
-### Forum channels: never parse `events.jsonl` directly
+论坛把多个逻辑线程复用在一个 `events.jsonl`。事件含有 `thread`、`action` 和 tag，论坛子命令知道如何折叠它们。手工解析会混合线程、漏掉 open/status/close 生命周期事件，并忽略 inbox cursor，使已消费事件看起来仍待处理。
 
-Forum channels multiplex many logical threads onto a single `events.jsonl`.
-Each event carries `thread`, `action`, and tag fields that the forum
-subcommands know how to fold together. Parsing the file by hand will:
-
-- Mix threads together and make a thread look incoherent.
-- Miss thread lifecycle events (open / status / close) that change how
-  later events should be interpreted.
-- Ignore worker inbox cursors, so you will "see" events a worker has
-  already consumed and assume they are pending.
-
-Use the forum-aware views instead:
+改用论坛视图：
 
 ```bash
-# List logical threads inside the forum channel
-trellis channel forum list <channel>
+# 列出论坛中的逻辑线程
+trellis channel forum <channel>
 
-# Inspect one thread end-to-end
-trellis channel thread show <channel> <thread>
+# 端到端查看一个线程
+trellis channel thread <channel> <thread>
 
-# Replay messages for a thread (supports --raw, --kind, --last)
+# 重放一个线程的消息（支持 --raw、--kind、--last）
 trellis channel messages <channel> --thread <thread> --raw --last 100
 
-# What a specific worker still has pending
-trellis channel context <channel> --as <worker>
+# 某个 worker 仍待处理的内容
+trellis channel context list <channel>
 ```
 
-Direct reads of `events.jsonl` are reserved for the case where the CLI
-itself is suspect — e.g. confirming an event was actually persisted, or
-diffing against `<worker>.inbox-cursor` while debugging the supervisor.
+只有怀疑 CLI 本身有问题时才直接读取 `events.jsonl`，例如确认事件确实已持久化，或在调试 supervisor 时与 `<worker>.inbox-cursor` 对照；即使如此也不要直接解析论坛的 `events.jsonl`。
 
-## Common Failures
+## 常见故障
 
-| Symptom | Cause | Fix |
+| 症状 | 原因 | 处理 |
 |---|---|---|
-| `trellis: command not found` | CLI not installed globally | `npm install -g @mindfoldhq/trellis` |
-| `wait` exits immediately | wrong filter or identity collision | use distinct `--as`, inspect raw messages |
-| zsh errors on message text | shell interpreted punctuation | use `--stdin` or `--text-file` |
-| progress line is cut off | pretty output truncation | use `messages --raw --kind progress` |
-| worker never speaks | provider startup / prompt / MCP delay | inspect `<worker>.log`, `ps`, raw events |
-| channel not found in another cwd | project bucket mismatch | `cd` to project, use `--scope global`, or `list --all-projects` |
-| ghost worker in list | supervisor died without cleanup | `trellis channel kill <name> --as <worker> --force` |
-| forum thread looks scrambled | parsed `events.jsonl` directly | use `forum`, `thread`, `messages --thread` |
+| `trellis: command not found` | CLI 未全局安装 | `npm install -g @mindfoldhq/trellis` |
+| `wait` 立即退出 | filter 错误或 identity 冲突 | 使用不同 `--as`，检查原始 messages |
+| zsh 处理消息文本时报错 | shell 解释了标点 | 使用 `--stdin` 或 `--text-file` |
+| progress 行被截断 | 美化输出截断 | 使用 `messages --raw --kind progress` |
+| worker 从不发言 | provider 启动、prompt 或 MCP 延迟 | 检查 `<worker>.log`、`ps` 与原始事件 |
+| 另一 cwd 找不到 channel | 项目 bucket 不同 | `cd` 到项目、使用 `--scope global` 或 `list --all-projects` |
+| list 中有 ghost worker | supervisor 未清理即退出 | `trellis channel kill <name> --as <worker> --force` |
+| 论坛线程看起来混乱 | 手工解析 `events.jsonl` | 使用 `forum`、`thread`、`messages --thread` |
 
-## Storage Layout
+## 存储布局
 
 ```text
 ~/.trellis/channels/
@@ -221,6 +152,4 @@ diffing against `<worker>.inbox-cursor` while debugging the supervisor.
         └── <worker>.spawnlock
 ```
 
-Agents normally use the CLI, not direct file reads. Direct file reads are
-for debugging when CLI views are insufficient — and even then, never on a
-forum channel's `events.jsonl`.
+Agent 通常使用 CLI，不直接读取文件。直接读取仅用于 CLI 视图不足时的调试；即使在该情况下，也不要读取论坛通道的 `events.jsonl`。
