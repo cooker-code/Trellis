@@ -410,6 +410,7 @@ Packages that received a remote template download (tracked via `remoteSpecPackag
 - Use `.md.txt` or `.yaml.txt` for template files
 - Update dogfooding sources (`.cursor/`, `.claude/`, `.trellis/scripts/`) when making changes
 - Always use `python3` explicitly when documenting script invocation (Windows compatibility)
+- For locale-variant templates, use parallel-suffix files (`workflow.zh.md` beside `workflow.md`); selection happens in the aggregation layer and the landed name stays suffix-stripped
 
 ### DON'T
 
@@ -417,6 +418,8 @@ Packages that received a remote template download (tracked via `remoteSpecPackag
 - Don't duplicate content between templates and dogfooding sources
 - Don't put project-specific content in generic templates
 - Don't use dogfooding for spec/ (users fill these in)
+- Don't freeze locale variants in a top-level `const readTemplate(...)`; use a `getXxxTemplate(locale)` function
+- Don't add locale suffixes to `.template-hashes.json` keys; collectors, manifest pruning, uninstall, and migrations consume locale-neutral landed paths
 
 ---
 
@@ -530,3 +533,19 @@ const destDir = INSTALL_PATHS[template.type] || INSTALL_PATHS.spec;
 1. Add entry to `INSTALL_PATHS`
 2. Add templates to `index.json` with new type
 3. No code changes needed for download logic
+
+### i18n: parallel source sidecars, locale-neutral destinations
+
+Translations are parallel source files, not a second installed directory tree. For example, `workflow.zh.md` is selected for the logical source `workflow.md` when the locale is `zh`, but the project always receives `.trellis/workflow.md`. The same rule applies to agents, common commands/skills, bundled skills, platform assets, and spec templates.
+
+The unsuffixed English source is the canonical inventory and destination definition. A localized sidecar may replace content only; an orphan sidecar must create no landed file. Missing translations silently use English. This retains stable update/uninstall/hash behavior and lets locale support coexist with upstream English template changes rather than declaring English files immutable.
+
+Locale resolution occurs once at init/update entry and follows:
+
+```text
+--language flag > TRELLIS_LANGUAGE > config.yaml: language > en
+```
+
+The resolved `SupportedLanguage` must be passed to both `configurePlatform()` and `collectPlatformTemplates()`; corresponding paths must contain byte-identical content. Caches are keyed by locale, so an `en → zh → en` run cannot leak Chinese bytes into English output. Compound template suffixes preserve semantic extension order (`index.zh.md.txt` selects logical `index.md.txt`).
+
+Required coverage for new localized families includes canonical/sidecar inventory, missing and orphan fallback, compound suffixes, locale cache isolation, configure/collect parity, init/update hash refresh, and translation completeness for human-facing prose.

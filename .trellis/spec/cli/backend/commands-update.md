@@ -53,8 +53,11 @@ interface UpdateOptions {
   createNew?: boolean;
   allowDowngrade?: boolean;
   migrate?: boolean;
+  language?: string;
 }
 ```
+
+`language` is the one-shot source-template locale selected by `trellis update --language <code>`. It overrides project configuration for that run; a successful update writes localized `config.yaml`, whose `language` value applies to later flag-less updates.
 
 Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but the code does not assert mutual exclusivity. They are checked in priority order in `commands/update.ts:promptConflictResolution`. `force` also doubles as "non-interactive" — it skips the global `Proceed?` confirm in `commands/update.ts:update`.
 
@@ -69,12 +72,20 @@ Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but
 | Source | Where the bytes come from |
 |---|---|
 | Python scripts under `.trellis/scripts/` | `templates/trellis/index.ts:getAllScripts` |
-| `.trellis/config.yaml` | `templates/trellis/index.ts:configYamlTemplate` |
+| `.trellis/config.yaml` | `templates/trellis/index.ts:getConfigYamlTemplate(language)` |
 | `.trellis/.gitignore` | `templates/trellis/index.ts:gitignoreTemplate` |
-| `.trellis/workflow.md` | `templates/trellis/index.ts:workflowMdTemplate` (whole-file hash-gated, see below) |
+| `.trellis/workflow.md` | `templates/trellis/index.ts:getWorkflowTemplate(language)` (whole-file hash-gated, see below) |
 | Root `AGENTS.md` | `commands/update.ts:buildAgentsMdTemplate` (managed-block merge) |
 | Per-platform files | `configurators/index.ts:collectPlatformTemplates` for each detected platform via `configurators/index.ts:getConfiguredPlatforms` |
 | `.claude/settings.json` `statusLine` | preserved through `commands/update.ts:preserveExistingClaudeStatusLine` |
+
+### Localized core templates
+
+`templates/trellis/index.ts:getLocalizedTemplate` selects a sibling source such as `config.zh.yaml`, `workflow.zh.md`, `agents/check.zh.md`, or `agents/implement.zh.md`; a missing sidecar falls back to English without failing update. `getAllAgents(language)` always returns locale-neutral destination names (`check.md`, `implement.md`): suffixes belong only to source files, never installed paths or manifest keys.
+
+`collectTemplateFiles` must pass the single resolved language to workflow, config, agents, and every platform collector. A valid `--language zh` therefore lands Chinese content at the ordinary target paths; invalid explicit values warn and select English. A user-modified target remains subject to ordinary conflict policy (`--force`, skip, or `.new`), never locale-specific path handling.
+
+Tests for locale changes must cover per-file fallback, locale-neutral manifest keys, init/forced-update of config and agents, and a later flag-less update retaining `zh`.
 
 Platforms are auto-discovered by directory existence in `cwd`. There is one exception: if `commands/update.ts:needsCodexUpgrade` returns true (legacy Trellis tracked `.agents/skills/` but no `.codex/` exists yet), `commands/update.ts:update` passes `extraPlatforms: new Set(["codex"])` to force Codex template collection so the upgrade can create `.codex/`.
 
@@ -285,7 +296,7 @@ What's unique to update:
 - npm-version advisory check (init has no remote check today).
 - Migration task generation.
 
-Init has no notion of "what was here before" — it always assumes a fresh slate and is gated by `--force` / `--skip-existing`. Update is the only command that reasons about prior state via hashes.
+A first init assumes a fresh slate and replaces the hash manifest with paths it actually wrote. Full re-init remains gated by `--force` / `--skip-existing`, but hash seeding uses `initializeHashes(..., { merge: true })`: byte-identical managed files are absent from the write recorder, so replacing the manifest would drop their ownership hashes and make later locale/update changes look user-modified. Re-init merges existing hashes and overlays hashes for rewritten files; update remains the command that performs hash-based conflict classification.
 
 ---
 

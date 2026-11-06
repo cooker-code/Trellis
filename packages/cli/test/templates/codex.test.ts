@@ -1,5 +1,7 @@
+import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -259,5 +261,51 @@ describe("codex session-start.py compact SessionStart context", () => {
   it("documents fail-open exception suppression", () => {
     const content = fs.readFileSync(hookPath, "utf-8");
     expect(content).not.toMatch(EMPTY_EXCEPT_PASS_RE);
+  });
+
+  it("renders a localized compact index from the task-pinned workflow", () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-codex-session-"));
+    try {
+      const scriptsDir = path.join(root, ".trellis", "scripts", "common");
+      const workflowsDir = path.join(root, ".trellis", "workflows");
+      fs.mkdirSync(scriptsDir, { recursive: true });
+      fs.mkdirSync(workflowsDir, { recursive: true });
+      fs.writeFileSync(path.join(scriptsDir, "__init__.py"), "", "utf-8");
+      fs.writeFileSync(
+        path.join(scriptsDir, "workflow_selection.py"),
+        [
+          "def resolve_workflow_md(root, input_data, platform=None):",
+          "    return root / '.trellis' / 'workflows' / 'task-pinned.md'",
+          "",
+        ].join("\n"),
+        "utf-8",
+      );
+      fs.writeFileSync(
+        path.join(workflowsDir, "task-pinned.md"),
+        "## 阶段索引\n中文紧凑内容\n[workflow-state:no_task]\n状态\n[/workflow-state:no_task]\n## 阶段 1：规划\n详细步骤\n",
+        "utf-8",
+      );
+
+      const probe = [
+        "import importlib.util, json, pathlib",
+        `root = pathlib.Path(${JSON.stringify(root)})`,
+        `spec = importlib.util.spec_from_file_location('hook', ${JSON.stringify(hookPath)})`,
+        "hook = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(hook)",
+        "pinned = hook._resolve_workflow_md(root, {'session_id': 'test'})",
+        "print(json.dumps({'overview': hook._build_workflow_toc(pinned), 'pinned': str(pinned)}, ensure_ascii=False))",
+      ].join("; ");
+      const python = process.platform === "win32" ? "python" : "python3";
+      const result = JSON.parse(
+        execFileSync(python, ["-c", probe], { encoding: "utf-8" }),
+      ) as { overview: string; pinned: string };
+
+      expect(result.overview).toContain("## 阶段索引");
+      expect(result.overview).toContain("中文紧凑内容");
+      expect(result.overview).not.toContain("详细步骤");
+      expect(result.pinned).toBe(path.join(workflowsDir, "task-pinned.md"));
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
   });
 });

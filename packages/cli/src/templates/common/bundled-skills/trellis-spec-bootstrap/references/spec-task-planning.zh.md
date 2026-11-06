@@ -14,38 +14,28 @@
 
 ## 任务形状
 
-当 Trellis task 有用时，请编写包含以下部分的简洁 PRD：
+当 Trellis task 有用时，请编写只含下列固定章节的简洁 PRD。将架构、源码证据、文件清单和执行步骤分别放入 `design.md`、`research/` 或 `implement.md`：
 
 ```markdown
 # Fill <package-or-layer> Trellis Specs
 
 ## Goal
-Write project-specific `.trellis/spec/` guidance for <scope>.
+1. 贡献者能够查找和使用 <scope> 的项目专属 `.trellis/spec/` 指引。
 
-## Scope
-- Spec directory:
-- Source directories to inspect:
-- Tests to inspect:
-- Out of scope:
+## Requirements
+### R1 Preserve
 
-## Architecture Context
-Summarize the concrete findings from repository analysis.
+- **R1.1 Capture project guidance**: capture the project-specific guidance contributors need.
 
-## Files To Create Or Update
-- `.trellis/spec/.../index.md`
-- `.trellis/spec/.../<topic>.md`
+### R2 Boundary
 
-## Rules
-- Adapt the spec file set to the real codebase.
-- Use real source examples with file paths.
-- Remove template-only sections that do not apply.
-- Do not modify product source code unless the task explicitly asks for it.
+- **R2.1 Keep the scope focused**: keep the scope focused on this package or layer.
 
-## Acceptance Criteria
-- [ ] Specs contain concrete examples and anti-patterns from the repository.
-- [ ] No placeholder text remains.
-- [ ] Index files match the final spec files.
-- [ ] Claims are backed by source files, tests, or project docs.
+## User-visible Outcomes
+- [ ] **O1 (R1.1)** Specs contain concrete examples and anti-patterns from the repository.
+- [ ] **O2 (R1.1)** No placeholder text remains.
+- [ ] **O3 (R2.1)** Index files match the final spec files.
+- [ ] **O4 (R1.1, R2.1)** Contributors can find and use the resulting guidance.
 ```
 
 ## 可选的辅助代理

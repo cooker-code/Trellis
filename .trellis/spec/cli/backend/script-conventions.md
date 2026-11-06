@@ -2500,6 +2500,18 @@ When adding a new accessor in `common/config.py`:
 
 ---
 
+## i18n Module (`common/i18n.py` + `common/i18n_strings/<locale>.py`)
+
+User-facing stdout/stderr from Python entry scripts must use `common.i18n.t(key, **kwargs)`, not inline translated literals. The shared module resolves the locale once per process and lazily selects flat `STRINGS` dictionaries from `i18n_strings/en.py` and `i18n_strings/zh.py`; this remains stdlib-only and permits exact key-set drift checks.
+
+Resolution order mirrors TypeScript: explicit `set_locale(code=...)`, then `TRELLIS_LANGUAGE`, then `.trellis/config.yaml` `language`, then `en`. The init/update `--language` flag exports `TRELLIS_LANGUAGE` before child Python scripts run, so one invocation has one locale across TypeScript and Python.
+
+`t()` must fall back `active locale → English → visible key`. A missing translation must not crash an entry script; a key missing from all bundles must remain visible rather than being silently swallowed. Keep command names, flags, environment variables, file paths, JSON keys, task statuses, stack traces, debug logs, comments, and docstrings untranslated unless they are user-facing prose.
+
+Every Python entry point that emits user-facing text calls `set_locale()` at `main()` entry. New keys use flat `<file_stem>.<short_action>` names, add English first, and add Chinese when available. Tests must cover English/Chinese selection, missing-Chinese English fallback, missing-everywhere key fallback, placeholder preservation, and root/template script-tree parity.
+
+---
+
 ## Monorepo Config API (`common/config.py`)
 
 ### Config Functions

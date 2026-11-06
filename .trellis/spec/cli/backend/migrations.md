@@ -194,6 +194,18 @@ update:
 - 初始化：`trellis init` 时自动创建
 - 更新：`trellis update` 后自动更新被覆盖文件的哈希
 
+### i18n transparency contract (locale-blind manifest)
+
+`.template-hashes.json` intentionally records only landed paths and landed bytes; it has no source-template language dimension. When `*.zh.*` sidecars exist beside English sources:
+
+1. Keys remain suffix-stripped landed paths: `.trellis/workflow.md`, never `.trellis/workflow.zh.md`.
+2. Values are SHA256 of the landed bytes. Under `language: zh` the normal key carries the Chinese-content hash; under `en` it carries the English-content hash.
+3. `analyzeChanges`, `pruneOrphanManifestKeys`, and uninstall stay locale-blind because locale selection has already happened in the template collector.
+
+A locale switch is an expected hash transition. If the existing file still matches its recorded hash, update may replace its English bytes with Chinese bytes and refresh that same key without prompting. A hand-edited file must continue through the normal changed-file conflict path regardless of locale.
+
+Never add suffixed source paths to the manifest or hash source bytes under a different landed path. Tests that alter locale selection must assert one locale-neutral key, correct hash refresh across `en → zh → en`, auto-update for pristine files, and user-edit protection.
+
 ### Manifest ownership contract (CRITICAL — data loss prevention)
 
 `.template-hashes.json` is the **single source of truth** for `trellis uninstall`. Every key listed there gets `fs.unlinkSync`'d at uninstall time. Therefore the manifest must contain **only files trellis actually wrote during init / update — never files that merely happen to exist under a managed directory**.

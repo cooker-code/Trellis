@@ -21,7 +21,7 @@ Trellis task 系统完全存储在用户项目中的 `.trellis/tasks/` 下。每
 | 文件 | 目的 |
 | --- | --- |
 | `task.json` | 任务元数据：状态、受让人、优先级、分支、父/子 tasks 和类似字段。 |
-| `prd.md` | 要求、约束和验收标准。轻量级 tasks 可能仅适用于 PRD。 |
+| `prd.md` | 面向人的 `Goal`、`Requirements` 和 `User-visible Outcomes`，顺序固定。轻量 Task 可以仅有 PRD。 |
 | `design.md` | 复杂tasks的技术设计：边界、契约、数据流、兼容性、权衡。 |
 | `implement.md` | 复杂 tasks 的执行计划：有序清单、验证 commands、审查门、回滚点。 |
 | `implement.jsonl` | spec/研究文件列表，工具 agent 必须首先读取。 |
@@ -73,6 +73,18 @@ python3 ./.trellis/scripts/task.py remove-subtask <parent-dir> <child-dir>
 
 AI 不应把阶段编号当作 task 状态。task 进度主要由 `status`、产物是否存在（`prd.md`，以及可选的 `design.md` / `implement.md`）、是否为 sub-agent 模式配置了 JSONL 上下文，以及 `workflow.md` 中的阶段说明共同决定。
 
+## 规划与 PRD 合同
+
+由 `task.py create` 创建的标准 Task 使用规划合同 v2。七项布尔画像答案是唯一的等级输入：全部为 `false` 推导为 `lightweight`；任一为 `true` 推导为 `complex`；未决则推导为 `pending` 并阻止 `task.py start`。没有 `meta.planning_contract_version=2` 的历史 Task 保留旧路径。
+
+PRD 按顺序保留 `Goal`、`Requirements` 和 `User-visible Outcomes`。Goal 是有序列表。Requirements 仅按实际发生的变更类型分组（`Add`、`Change`、`Remove`、`Preserve`、`Boundary`），并使用稳定的 `R1` / `R1.1` 编号。检查清单结果使用 `O1` 编号并映射回需求编号。技术设计放入 `design.md`，有序执行放入 `implement.md`，源码证据放入 `research/`。
+
+当 `interaction_change=true` 时，User-visible Outcomes 还需要 Mermaid 交互变更图，包含新增/修改/删除文字和红色 `changed` 节点/路径。当 `data_model_change=true` 时，`design.md` 需要可执行 DDL、表和每个字段的注释、约束、迁移与回滚。ER 图仍然可选。
+
+## UI 原型合同
+
+使用 `--meta ui=true` 创建 UI Task。Trellis 会在 `research/` 旁加入 `prototype/manifest.json`；该清单指向 `prototype/` 下的主入口和静态预览，而 PRD 受管理块会在 User-visible Outcomes 内公开入口、预览、状态和摘要。使用 `task.py prototype-status <task>` 同时检查清单批准状态与 PRD 引用一致性。用户审阅后，`task.py approve-prototype <task> <approval-evidence>` 会将批准绑定到摘要并同步 PRD 块。`task.py start` 会在更改 Task 状态、活动指针或生命周期 hook 前，拒绝缺失、待定、过期、目录外或与 PRD 不一致的原型。
+
 ## 活动任务
 
 用户看到“当前 task”，但 Trellis 存储每个会话的活动 task 状态。
@@ -107,6 +119,11 @@ AI 不应把阶段编号当作 task 状态。task 进度主要由 `status`、产
 
 ```bash
 python3 ./.trellis/scripts/task.py create "<title>" --slug <slug>
+python3 ./.trellis/scripts/task.py create "<UI title>" --slug <slug> --meta ui=true
+python3 ./.trellis/scripts/task.py set-planning-profile <task> <seven boolean flags>
+python3 ./.trellis/scripts/task.py planning-status <task>
+python3 ./.trellis/scripts/task.py prototype-status <task>
+python3 ./.trellis/scripts/task.py approve-prototype <task> "<approval-evidence>"
 python3 ./.trellis/scripts/task.py start <task>
 python3 ./.trellis/scripts/task.py current --source
 python3 ./.trellis/scripts/task.py add-context <task> implement <file> <reason>
@@ -122,6 +139,7 @@ python3 ./.trellis/scripts/task.py archive <task>
 | 需要 | 编辑位置 |
 | --- | --- |
 | 更改默认的 task 模板 | `.trellis/scripts/common/task_store.py` 和 task 创建说明。 |
+| 修改等级、PRD、交互或数据库设计门禁 | `.trellis/scripts/common/planning_gate.py`、`task.py` 和 PRD 合同。 |
 | 更改状态语义 | `.trellis/workflow.md`、workflow-状态 hook 逻辑和 task 使用约定。 |
 | 添加 task 生命周期操作 | `hooks.after_*` 在 `.trellis/config.yaml` 中。 |
 | 更改上下文规则 | `.trellis/workflow.md` 和相关平台 agent/hook 指令中的规划产物指南。 |
