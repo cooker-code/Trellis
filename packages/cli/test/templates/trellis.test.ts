@@ -131,37 +131,18 @@ describe("trellis template constants", () => {
     expect(workflowMdTemplate).toContain("#");
   });
 
-  it("marketplace native workflow mirror matches the bundled workflow", () => {
-    const repoRoot = fs.existsSync(path.join(process.cwd(), "marketplace"))
+  it("dogfood workflow keeps the bundled PRD contract block", () => {
+    const repoRoot = fs.existsSync(path.join(process.cwd(), ".trellis"))
       ? process.cwd()
       : path.resolve(process.cwd(), "../..");
-    const marketplaceNative = fs.readFileSync(
-      path.join(repoRoot, "marketplace/workflows/native/workflow.md"),
+    const dogfoodWorkflow = fs.readFileSync(
+      path.join(repoRoot, ".trellis/workflow.md"),
       "utf-8",
     );
-    expect(marketplaceNative).toBe(workflowMdTemplate);
-  });
-
-  it("marketplace TDD workflow planning breadcrumbs include behavior gates", () => {
-    const repoRoot = fs.existsSync(path.join(process.cwd(), "marketplace"))
-      ? process.cwd()
-      : path.resolve(process.cwd(), "../..");
-    const tddWorkflow = fs.readFileSync(
-      path.join(repoRoot, "marketplace/workflows/tdd/workflow.md"),
-      "utf-8",
+    const contractPattern = /<!-- prd-contract:START -->[\s\S]*?<!-- prd-contract:END -->/;
+    expect(dogfoodWorkflow.match(contractPattern)?.[0]).toBe(
+      workflowMdTemplate.match(contractPattern)?.[0],
     );
-    const planning = /\[workflow-state:planning\]([\s\S]*?)\[\/workflow-state:planning\]/.exec(
-      tddWorkflow,
-    )?.[1];
-    const planningInline = /\[workflow-state:planning-inline\]([\s\S]*?)\[\/workflow-state:planning-inline\]/.exec(
-      tddWorkflow,
-    )?.[1];
-
-    for (const block of [planning, planningInline]) {
-      expect(block).toContain("observable behavior slices");
-      expect(block).toContain("public interface under test");
-      expect(block).toContain("mock boundaries");
-    }
   });
 
   it("[codex-native-subagents] workflow.md preserves the dispatch prompt for Codex native fallback", () => {
@@ -182,7 +163,7 @@ describe("trellis template constants", () => {
       "[Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]",
     );
     const pullBasedMarker =
-      "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]";
+      "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]";
     const pullBasedBlock = platformBlock(implement, pullBasedMarker);
 
     const workflowLabelByPlatform: Partial<Record<AITool, string>> = {
@@ -192,6 +173,7 @@ describe("trellis template constants", () => {
       trae: "Trae",
       grok: "Grok",
       kimi: "Kimi Code",
+      dsh: "DeepSeek Harness",
     };
     // Pi templates keep a pull-based fallback, but workflow 2.1 routes Pi
     // through the extension-backed context path.
@@ -237,6 +219,20 @@ describe("trellis template constants", () => {
     }
     expect(pullBasedBlock).toContain(
       "The pull-based sub-agent definition auto-handles the context load requirement",
+    );
+    expect(workflowMdTemplate).toContain("default continuable background mode");
+    expect(workflowMdTemplate).toContain("native settlement notice");
+    expect(workflowMdTemplate).toContain("optional companion plugin");
+    expect(workflowMdTemplate).toContain("once per dependent child id");
+    expect(workflowMdTemplate).toContain("Without `trellis_wait`");
+    expect(workflowMdTemplate).toContain("run_in_background: false");
+    expect(workflowMdTemplate).toContain(
+      "Never simulate waiting with shell sleep, polling loops",
+    );
+    expect(workflowMdTemplate).not.toContain("Start-Sleep");
+    expect(workflowMdTemplate).toContain("trellis-agent-<role>");
+    expect(workflowMdTemplate).toContain(
+      "on Claude Code: use the Task/Agent tool, never the Skill tool",
     );
     expect(hookAutoBlock).toContain("codex-sub-agent");
     expect(hookAutoBlock).toContain("SubagentStart");

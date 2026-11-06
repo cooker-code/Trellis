@@ -21,6 +21,7 @@
  */
 
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getAllAgents } from "../templates/kimi/index.js";
 import {
   applyPullBasedPreludeMarkdown,
@@ -44,23 +45,27 @@ const KIMI_COMMAND_SKILL_NAMES = new Set([
 
 /** Session-boundary commands resolved as Kimi skills (Kimi-private root, so
  *  platform-specific `{{CLI_FLAG}}` / `{{CMD_REF}}` resolution is correct). */
-function resolveKimiCommandSkills(): ReturnType<typeof resolveAllAsSkills> {
+function resolveKimiCommandSkills(
+  language: SupportedLanguage,
+): ReturnType<typeof resolveAllAsSkills> {
   const ctx = AI_TOOLS.kimi.templateContext;
-  return resolveAllAsSkills(ctx).filter((skill) =>
+  return resolveAllAsSkills(ctx, language).filter((skill) =>
     KIMI_COMMAND_SKILL_NAMES.has(skill.name),
   );
 }
 
 /** Trellis agent prompts as Kimi skills (and `.kimi-code/agents/` sub-agent
  *  definitions), with the pull-based prelude on implement/check. */
-function resolveKimiAgentSkills(): AgentContent[] {
-  return applyPullBasedPreludeMarkdown(getAllAgents());
+function resolveKimiAgentSkills(language: SupportedLanguage): AgentContent[] {
+  return applyPullBasedPreludeMarkdown(getAllAgents(), language);
 }
 
 /**
  * The Kimi Code file set — written at init and diffed by `trellis update`.
  */
-export function collectKimiTemplates(): Map<string, string> {
+export function collectKimiTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const ctx = AI_TOOLS.kimi.templateContext;
   const files = new Map<string, string>();
 
@@ -68,16 +73,16 @@ export function collectKimiTemplates(): Map<string, string> {
   //    rendering, byte-identical to Codex/Gemini/Pi writes).
   for (const [filePath, content] of collectSkillTemplates(
     ".agents/skills",
-    resolveSkillsNeutral(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkillsNeutral(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
 
   // 2. Commands-as-skills + Trellis agent prompts → `.kimi-code/skills/`.
-  const agentPrompts = resolveKimiAgentSkills();
+  const agentPrompts = resolveKimiAgentSkills(language);
   for (const [filePath, content] of collectSkillTemplates(".kimi-code/skills", [
-    ...resolveKimiCommandSkills(),
+    ...resolveKimiCommandSkills(language),
     ...agentPrompts,
   ])) {
     files.set(filePath, content);

@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   collectBothTemplates,
@@ -14,13 +15,16 @@ import { getAllAgents, getHooksConfig } from "../templates/cursor/index.js";
  * - hooks/*.py — shared hook scripts
  * - hooks.json — hook configuration (separate file, not settings.json)
  */
-export function collectCursorTemplates(): Map<string, string> {
+export function collectCursorTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = collectBothTemplates(
     AI_TOOLS.cursor.templateContext,
     (n) => `.cursor/commands/trellis-${n}.md`,
     ".cursor/skills",
+    language,
   );
-  for (const agent of getAllAgents()) {
+  for (const agent of getAllAgents(language)) {
     files.set(`.cursor/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".cursor/hooks", "cursor")) {

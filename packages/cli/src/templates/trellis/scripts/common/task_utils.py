@@ -19,6 +19,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from .i18n import t
 from .paths import get_repo_root, get_tasks_dir
 
 if TYPE_CHECKING:
@@ -28,6 +29,51 @@ if TYPE_CHECKING:
 # =============================================================================
 # Path Safety
 # =============================================================================
+
+def is_safe_task_path(task_path: str, repo_root: Path | None = None) -> bool:
+    """Check if a relative task path is safe to operate on.
+
+    Args:
+        task_path: Task path (relative to repo_root).
+        repo_root: Repository root path. Defaults to auto-detected.
+
+    Returns:
+        True if safe, False if dangerous.
+    """
+    if repo_root is None:
+        repo_root = get_repo_root()
+
+    normalized = task_path.replace("\\", "/")
+
+    # Check empty or null
+    if not normalized or normalized == "null":
+        print(t("task_utils.empty_path"), file=sys.stderr)
+        return False
+
+    # Reject absolute paths
+    if Path(task_path).is_absolute():
+        print(t("task_utils.absolute_path", path=task_path), file=sys.stderr)
+        return False
+
+    # Reject ".", "..", paths starting with "./" or "../", or containing ".."
+    if normalized in (".", "..") or normalized.startswith("./") or normalized.startswith("../") or ".." in normalized:
+        print(t("task_utils.path_traversal", path=task_path), file=sys.stderr)
+        return False
+
+    # Final check: ensure resolved path is not the repo root
+    abs_path = repo_root / Path(normalized)
+    if abs_path.exists():
+        try:
+            resolved = abs_path.resolve()
+            root_resolved = repo_root.resolve()
+            if resolved == root_resolved:
+                print(t("task_utils.repo_root_path", path=task_path), file=sys.stderr)
+                return False
+        except (OSError, IOError):
+            pass
+
+    return True
+
 
 def is_within_tasks_dir(task_dir_abs: Path, repo_root: Path | None = None) -> bool:
     """Check that a resolved task directory really is a task under the tasks dir.
@@ -125,7 +171,7 @@ def archive_task_dir(task_dir_abs: Path, repo_root: Path | None = None) -> Path 
         Path to archived directory, or None on error.
     """
     if not task_dir_abs.is_dir():
-        print(f"Error: task directory not found: {task_dir_abs}", file=sys.stderr)
+        print(t("task_utils.task_dir_not_found", path=task_dir_abs), file=sys.stderr)
         return None
 
     dest = archive_destination_for(task_dir_abs)
@@ -135,7 +181,7 @@ def archive_task_dir(task_dir_abs: Path, repo_root: Path | None = None) -> Path 
     try:
         month_dir.mkdir(parents=True, exist_ok=True)
     except (OSError, IOError) as e:
-        print(f"Error: Failed to create archive directory: {e}", file=sys.stderr)
+        print(t("task_utils.archive_dir_failed", error=e), file=sys.stderr)
         return None
 
     # shutil.move into an existing directory moves the source *inside* it,
@@ -158,7 +204,7 @@ def archive_task_dir(task_dir_abs: Path, repo_root: Path | None = None) -> Path 
     try:
         shutil.move(str(task_dir_abs), str(dest))
     except (OSError, IOError, shutil.Error) as e:
-        print(f"Error: Failed to move task to archive: {e}", file=sys.stderr)
+        print(t("task_utils.archive_move_failed", error=e), file=sys.stderr)
         return None
 
     return dest
@@ -178,7 +224,7 @@ def archive_task_complete(
         Dict with archive result info.
     """
     if not task_dir_abs.is_dir():
-        print(f"Error: task directory not found: {task_dir_abs}", file=sys.stderr)
+        print(t("task_utils.task_dir_not_found", path=task_dir_abs), file=sys.stderr)
         return {}
 
     archive_dest = archive_task_dir(task_dir_abs, repo_root)
@@ -453,8 +499,7 @@ def run_task_hooks(event: str, task_json_path: Path, repo_root: Path) -> None:
                     pass
                 print(
                     colored(
-                        f"[WARN] Hook timed out ({event}) after "
-                        f"{HOOK_TIMEOUT_SECONDS}s: {cmd}",
+                        t("task_utils.hook_failed", event=event, command=cmd),
                         Colors.YELLOW,
                     ),
                     file=sys.stderr,
@@ -467,7 +512,7 @@ def run_task_hooks(event: str, task_json_path: Path, repo_root: Path) -> None:
             if proc.returncode != 0:
                 print(
                     colored(
-                        f"[WARN] Hook failed ({event}): exit {proc.returncode}: {cmd}",
+                        t("task_utils.hook_failed", event=event, command=f"exit {proc.returncode}: {cmd}"),
                         Colors.YELLOW,
                     ),
                     file=sys.stderr,
@@ -478,7 +523,12 @@ def run_task_hooks(event: str, task_json_path: Path, repo_root: Path) -> None:
         except Exception as e:
             print(
                 colored(
-                    f"[WARN] Hook error ({event}): {cmd} — {type(e).__name__}: {e}",
+                    t(
+                        "task_utils.hook_error",
+                        event=event,
+                        command=cmd,
+                        error=e,
+                    ),
                     Colors.YELLOW,
                 ),
                 file=sys.stderr,

@@ -1,6 +1,6 @@
 {
   "name": "@mindfoldhq/trellis",
-  "version": "0.6.17",
+  "version": "0.7.0-beta.4",
   "description": "AI capabilities grow like ivy — Trellis provides the structure to guide them along a disciplined path",
   "type": "module",
   "main": "./dist/index.js",
@@ -28,6 +28,7 @@
     "typecheck": "tsc --noEmit",
     "lint:py": "basedpyright",
     "lint:all": "pnpm lint && pnpm lint:py",
+    "i18n:check": "node scripts/check-i18n-drift.js",
     "prepublishOnly": "pnpm test && pnpm run build && cp ../../README.md ../../LICENSE .",
     "release": "node scripts/release.js patch",
     "release:minor": "node scripts/release.js minor",

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   wrapWithCommandFrontmatter,
@@ -19,17 +20,23 @@ import { getAllAgents, getSettingsTemplate } from "../templates/qoder/index.js";
  * excluded because Qoder's hook can't inject sub-agent prompts — sub-agents
  * pull task context themselves.
  */
-export function collectQoderTemplates(): Map<string, string> {
+export function collectQoderTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = collectBothTemplates(
     AI_TOOLS.qoder.templateContext,
     (n) => `.qoder/commands/trellis-${n}.md`,
     ".qoder/skills",
+    language,
     (filePath, content) => {
       const name = path.basename(filePath, ".md");
-      return wrapWithCommandFrontmatter(name, content);
+      return wrapWithCommandFrontmatter(name, content, language);
     },
   );
-  for (const agent of applyPullBasedPreludeMarkdown(getAllAgents())) {
+  for (const agent of applyPullBasedPreludeMarkdown(
+    getAllAgents(language),
+    language,
+  )) {
     files.set(`.qoder/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".qoder/hooks", "qoder")) {

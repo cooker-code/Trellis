@@ -28,6 +28,7 @@ from pathlib import Path
 from .config import get_context_injection_limits
 from .git import branch_exists_locally
 from .io import read_json
+from .i18n import t
 from .log import Colors, colored
 from .paths import DIR_ARCHIVE, DIR_TASKS, DIR_WORKFLOW, FILE_TASK_JSON, get_repo_root
 from .task_utils import resolve_task_dir
@@ -69,17 +70,17 @@ def cmd_add_context(args: argparse.Namespace) -> int:
 
     jsonl_name = args.file
     path = args.path
-    reason = args.reason or "Added manually"
+    reason = args.reason or t("task_context.added_manually")
 
     if not target_dir or not target_dir.is_dir():
-        print(colored(f"Error: Directory not found: {target_dir}", Colors.RED))
+        print(colored(t("task_context.directory_not_found", path=target_dir), Colors.RED))
         return 1
 
     # The JSONL name is user input joined onto the task dir — keep it a plain
     # filename so it cannot create files elsewhere.
     if "/" in jsonl_name or "\\" in jsonl_name or jsonl_name in (".", ".."):
         print(colored(
-            f"Error: context file must be a plain name (e.g. implement, check): {jsonl_name}",
+            t("task_context.context_file_plain_name", name=jsonl_name),
             Colors.RED,
         ))
         return 1
@@ -97,14 +98,14 @@ def cmd_add_context(args: argparse.Namespace) -> int:
         if not path.endswith("/"):
             path = f"{path}/"
     elif not full_path.is_file():
-        print(colored(f"Error: Path not found: {path}", Colors.RED))
+        print(colored(t("task_context.path_not_found", path=path), Colors.RED))
         return 1
 
     # Check if already exists
     if jsonl_file.is_file():
         content = jsonl_file.read_text(encoding="utf-8")
         if f'"{path}"' in content:
-            print(colored(f"Warning: Entry already exists for {path}", Colors.YELLOW))
+            print(colored(t("task_context.entry_exists", path=path), Colors.YELLOW))
             return 0
 
     # Add entry
@@ -117,7 +118,7 @@ def cmd_add_context(args: argparse.Namespace) -> int:
     with jsonl_file.open("a", encoding="utf-8") as f:
         f.write(json.dumps(entry, ensure_ascii=False) + "\n")
 
-    print(colored(f"Added {entry_type}: {path}", Colors.GREEN))
+    print(colored(t("task_context.added", entry_type=entry_type, path=path), Colors.GREEN))
     return 0
 
 
@@ -160,11 +161,11 @@ def cmd_validate(args: argparse.Namespace) -> int:
     target_dir = resolve_task_dir(args.dir, repo_root)
 
     if target_dir is None or not target_dir.is_dir():
-        print(colored("Error: task directory required", Colors.RED))
+        print(colored(t("task_context.task_dir_required"), Colors.RED))
         return 1
 
-    print(colored("=== Validating Context Files ===", Colors.BLUE))
-    print(f"Target dir: {target_dir}")
+    print(colored(t("task_context.validating_header"), Colors.BLUE))
+    print(t("task_context.target_dir", path=target_dir))
     print()
 
     # Warn (don't fail validation) when the recorded branch is stale — it
@@ -191,10 +192,10 @@ def cmd_validate(args: argparse.Namespace) -> int:
 
     print()
     if total_errors == 0:
-        print(colored("✓ All validations passed", Colors.GREEN))
+        print(colored(t("task_context.validation_passed"), Colors.GREEN))
         return 0
     else:
-        print(colored(f"✗ Validation failed ({total_errors} errors)", Colors.RED))
+        print(colored(t("task_context.validation_failed", count=total_errors), Colors.RED))
         return 1
 
 
@@ -285,7 +286,7 @@ def _validate_jsonl(jsonl_file: Path, repo_root: Path, task_dir: Path | None = N
     errors = 0
 
     if not jsonl_file.is_file():
-        print(f"  {colored(f'{file_name}: not found (skipped)', Colors.YELLOW)}")
+        print(f"  {colored(t('task_context.file_missing_skipped', file=file_name), Colors.YELLOW)}")
         return 0
 
     task_rel = ""
@@ -307,23 +308,19 @@ def _validate_jsonl(jsonl_file: Path, repo_root: Path, task_dir: Path | None = N
         try:
             data = json.loads(line)
         except json.JSONDecodeError:
-            print(f"  {colored(f'{file_name}:{line_num}: Invalid JSON', Colors.RED)}")
+            print(f"  {colored(t('task_context.invalid_json', file=file_name, line=line_num), Colors.RED)}")
             errors += 1
             continue
 
         if not isinstance(data, dict):
             print(
-                f"  {colored(f'{file_name}:{line_num}: Expected a JSON object', Colors.RED)}"
+                f"  {colored(t('task_context.expected_object', file=file_name, line=line_num), Colors.RED)}"
             )
             errors += 1
             continue
 
         if "_example" in data:
-            error_message = (
-                f"{file_name}:{line_num}: Placeholder `_example` row left by an older "
-                "task.py create — delete this line, or replace it with "
-                '{"file": "<path>", "reason": "<why>"}'
-            )
+            error_message = t("task_context.placeholder_example", file=file_name, line=line_num)
             print(f"  {colored(error_message, Colors.RED)}")
             errors += 1
             continue
@@ -340,7 +337,7 @@ def _validate_jsonl(jsonl_file: Path, repo_root: Path, task_dir: Path | None = N
             # raised TypeError, so validation crashed on the row it exists to
             # report.
             print(
-                f"  {colored(f'{file_name}:{line_num}: `file` must be a string path', Colors.RED)}"
+                f"  {colored(t('task_context.file_must_string', file=file_name, line=line_num), Colors.RED)}"
             )
             errors += 1
             continue
@@ -349,12 +346,12 @@ def _validate_jsonl(jsonl_file: Path, repo_root: Path, task_dir: Path | None = N
         full_path = _resolve_context_entry_path(file_path, repo_root, task_dir)
         if entry_type == "directory":
             if full_path is None or not full_path.is_dir():
-                print(f"  {colored(f'{file_name}:{line_num}: Directory not found: {file_path}', Colors.RED)}")
+                print(f"  {colored(t('task_context.entry_directory_missing', file=file_name, line=line_num, path=file_path), Colors.RED)}")
                 errors += 1
             continue
 
         if full_path is None or not full_path.is_file():
-            print(f"  {colored(f'{file_name}:{line_num}: File not found: {file_path}', Colors.RED)}")
+            print(f"  {colored(t('task_context.entry_file_missing', file=file_name, line=line_num, path=file_path), Colors.RED)}")
             errors += 1
             continue
 
@@ -391,20 +388,20 @@ def _validate_jsonl(jsonl_file: Path, repo_root: Path, task_dir: Path | None = N
         # more than half the tasks in the report ended up uncurated.
         action = file_name.split(".", 1)[0]
         print(
-            f"  {colored(f'{file_name}: ✗ (0 curated entries — sub-agents would get zero spec context)', Colors.RED)}"
+            f"  {colored(t('task_context.zero_curated_entries', file=file_name), Colors.RED)}"
         )
         print(
-            f"    Curate it:  python3 .trellis/scripts/task.py add-context <task> {action} <path> \"<why>\""
+            t("task_context.curate_hint", action=action)
         )
         print(
-            "    Intentionally empty? Bypass at start: task.py start <task> --allow-empty-context"
+            t("task_context.allow_empty_hint")
         )
         return 1
 
     if errors == 0:
-        print(f"  {colored(f'{file_name}: ✓ ({real_entries} entries)', Colors.GREEN)}")
+        print(f"  {colored(t('task_context.file_valid', file=file_name, count=real_entries), Colors.GREEN)}")
     else:
-        print(f"  {colored(f'{file_name}: ✗ ({errors} errors)', Colors.RED)}")
+        print(f"  {colored(t('task_context.file_invalid', file=file_name, count=errors), Colors.RED)}")
 
     return errors
 
@@ -419,10 +416,10 @@ def cmd_list_context(args: argparse.Namespace) -> int:
     target_dir = resolve_task_dir(args.dir, repo_root)
 
     if target_dir is None or not target_dir.is_dir():
-        print(colored("Error: task directory required", Colors.RED))
+        print(colored(t("task_context.task_dir_required"), Colors.RED))
         return 1
 
-    print(colored("=== Context Files ===", Colors.BLUE))
+    print(colored(t("task_context.files_header"), Colors.BLUE))
     print()
 
     for jsonl_name in ["implement.jsonl", "check.jsonl"]:
@@ -463,7 +460,7 @@ def cmd_list_context(args: argparse.Namespace) -> int:
             print(f"     {colored('→', Colors.YELLOW)} {reason}")
 
         if not curated:
-            print(f"  {colored('(no curated entries yet)', Colors.YELLOW)}")
+            print(f"  {colored(t('task_context.seed_only'), Colors.YELLOW)}")
 
         print()
 

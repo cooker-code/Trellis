@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   resolveCommands,
@@ -29,26 +30,34 @@ import {
  *   Read jsonl/prd themselves)
  * - settings.json — hook configuration (SessionStart + BeforeAgent)
  */
-export function collectGeminiTemplates(): Map<string, string> {
+export function collectGeminiTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const ctx = AI_TOOLS.gemini.templateContext;
   const files = new Map<string, string>();
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     const toml = `description = "Trellis: ${cmd.name}"\n\nprompt = """\n${cmd.content}\n"""\n`;
     files.set(`.gemini/commands/trellis/${cmd.name}.toml`, toml);
   }
   for (const [filePath, content] of collectSkillTemplates(
     ".agents/skills",
-    resolveSkillsNeutral(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkillsNeutral(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
-  for (const agent of applyPullBasedPreludeMarkdown(getAllAgents())) {
+  for (const agent of applyPullBasedPreludeMarkdown(
+    getAllAgents(language),
+    language,
+  )) {
     files.set(`.gemini/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".gemini/hooks", "gemini")) {
     files.set(k, v);
   }
-  files.set(".gemini/settings.json", resolvePlaceholders(getSettingsTemplate()));
+  files.set(
+    ".gemini/settings.json",
+    resolvePlaceholders(getSettingsTemplate()),
+  );
   return files;
 }

@@ -1,5 +1,6 @@
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   wrapWithCommandFrontmatter,
@@ -23,17 +24,23 @@ import { getAllAgents, getSettingsTemplate } from "../templates/trae/index.js";
  *   ├── hooks/         # Shared Python hook scripts
  *   └── hooks.json     # Hook event registration
  */
-export function collectTraeTemplates(): Map<string, string> {
+export function collectTraeTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = collectBothTemplates(
     AI_TOOLS.trae.templateContext,
     (n) => `.trae/commands/trellis-${n}.md`,
     ".trae/skills",
+    language,
     (filePath, content) => {
       const name = path.basename(filePath, ".md");
-      return wrapWithCommandFrontmatter(name, content);
+      return wrapWithCommandFrontmatter(name, content, language);
     },
   );
-  for (const agent of applyPullBasedPreludeMarkdown(getAllAgents())) {
+  for (const agent of applyPullBasedPreludeMarkdown(
+    getAllAgents(language),
+    language,
+  )) {
     files.set(`.trae/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".trae/hooks", "trae")) {

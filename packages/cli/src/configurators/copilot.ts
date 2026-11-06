@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   COPILOT_INSTRUCTIONS_PATH,
   getAllHooks,
@@ -29,16 +30,18 @@ import {
  *   (`buildCopilotInstructionsTemplate`); on a fresh project the merge returns
  *   the template verbatim, so init and update agree.
  */
-export function collectCopilotTemplates(): Map<string, string> {
+export function collectCopilotTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const ctx = AI_TOOLS.copilot.templateContext;
   const files = new Map<string, string>();
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.github/prompts/${cmd.name}.prompt.md`, cmd.content);
   }
   for (const [filePath, content] of collectSkillTemplates(
     ".github/skills",
-    resolveSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
@@ -54,7 +57,8 @@ export function collectCopilotTemplates(): Map<string, string> {
   // Agents: reuse Cursor content + prepend pull-based prelude, then
   // normalize Cursor's Claude-style tools frontmatter for Copilot.
   for (const agent of applyPullBasedPreludeMarkdown(
-    normalizeCopilotMarkdownAgents(getCursorAgents()),
+    normalizeCopilotMarkdownAgents(getCursorAgents(language)),
+    language,
   )) {
     files.set(`.github/agents/${agent.name}.agent.md`, agent.content);
   }

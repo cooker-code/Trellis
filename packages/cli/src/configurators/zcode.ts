@@ -13,6 +13,7 @@
  */
 
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getAllAgents, getHooksConfig } from "../templates/zcode/index.js";
 import { getSharedHookScriptsForPlatform } from "../templates/shared-hooks/index.js";
 import {
@@ -30,7 +31,9 @@ const ZCODE_HOOKS_DIR = ".zcode/hooks";
 /**
  * The ZCode file set — written at init and diffed by `trellis update`.
  */
-export function collectZcodeTemplates(): Map<string, string> {
+export function collectZcodeTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const config = AI_TOOLS.zcode;
   const ctx = config.templateContext;
   const files = new Map<string, string>();
@@ -38,14 +41,14 @@ export function collectZcodeTemplates(): Map<string, string> {
   // 1. ZCode-private workflow and bundled skills → .zcode/skills/.
   for (const [filePath, content] of collectSkillTemplates(
     ".zcode/skills",
-    resolveSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
 
   // 2. Commands → .zcode/commands/trellis/
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.zcode/commands/trellis/${cmd.name}.md`, cmd.content);
   }
 
@@ -87,7 +90,13 @@ export function printZcodeSetupHint(): void {
  * Configure ZCode at init time: write the collected file set, then the one
  * thing a `Map<path, content>` cannot carry — a console notice.
  */
-export async function configureZcode(cwd: string): Promise<void> {
-  await writeTemplateMap(cwd, collectZcodeTemplates());
+export async function configureZcode(
+  cwd: string,
+  options?: { language?: SupportedLanguage },
+): Promise<void> {
+  await writeTemplateMap(
+    cwd,
+    collectZcodeTemplates(options?.language ?? DEFAULT_LANGUAGE),
+  );
   printZcodeSetupHint();
 }

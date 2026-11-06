@@ -42,7 +42,8 @@ from .git import (
     run_git_retry_index_lock,
     stderr_indicates_index_lock,
 )
-from .io import describe_json_read_failure, read_json_checked, write_json
+from .i18n import get_locale, t
+from .io import describe_json_read_failure, read_json, read_json_checked, write_json
 from .log import Colors, colored
 from .paths import (
     DEVELOPER_HINT,
@@ -68,6 +69,9 @@ from .task_utils import (
     resolve_task_dir,
     run_task_hooks,
 )
+from .workflow_selection import DIR_WORKFLOWS, WORKFLOW_ID_RE
+from .prototype_gate import MANIFEST_RELATIVE_PATH, PENDING_STATUS
+from .planning_gate import render_ui_prototype_block, seed_planning_meta
 
 
 # =============================================================================
@@ -110,6 +114,14 @@ def _slugify(title: str) -> str:
     return result
 
 
+def _is_story_parent_task(task_data: dict) -> bool:
+    """Return whether a task can own new child tasks under the naming contract."""
+    task_id = task_data.get("id")
+    return isinstance(task_id, str) and bool(
+        re.fullmatch(r"story-[a-z0-9]+(?:-[a-z0-9]+)*", task_id)
+    )
+
+
 def ensure_tasks_dir(repo_root: Path) -> Path:
     """Ensure tasks directory exists."""
     tasks_dir = get_tasks_dir(repo_root)
@@ -117,7 +129,7 @@ def ensure_tasks_dir(repo_root: Path) -> Path:
 
     if not tasks_dir.exists():
         tasks_dir.mkdir(parents=True)
-        print(colored(f"Created tasks directory: {tasks_dir}", Colors.GREEN), file=sys.stderr)
+        print(colored(t("task_store.tasks_dir_created", path=tasks_dir), Colors.GREEN), file=sys.stderr)
 
     if not archive_dir.exists():
         archive_dir.mkdir(parents=True)
@@ -256,6 +268,7 @@ _SUBAGENT_CONFIG_DIRS: tuple[str, ...] = (
     ".zcode",     # ZCode
     ".grok",      # Grok Build
     ".kimi-code", # Kimi Code
+    ".dsh",       # DeepSeek Harness
 )
 _CODEX_CONFIG_DIR = ".codex"
 
@@ -296,29 +309,64 @@ def _parse_meta_pairs(pairs: list[str] | None) -> dict[str, str] | None:
     return meta
 
 
-def _default_prd_content(title: str, description: str | None = None) -> str:
+def _default_prd_content(
+    title: str, description: str | None = None, *, ui_task: bool = False
+) -> str:
     """Return the default PRD skeleton created with every task."""
-    goal = (description or "").strip() or "TBD."
-    heading = title.strip() or "Untitled task"
+    language = get_locale()
+    goal = (description or "").strip()
+    heading = title.strip() or ("未命名任务" if language == "zh" else "Untitled task")
+    if language == "zh":
+        prototype = ""
+        if ui_task:
+            prototype = "\n\n" + render_ui_prototype_block(
+                locale="zh",
+                entry="prototype/index.html",
+                preview="prototype/preview.png",
+                status=PENDING_STATUS,
+                digest=None,
+            )
+        return f"""# {heading}
+
+## 目标
+
+1. {goal or "待补充。"}
+
+## 需求
+
+### R1 新增
+
+- **R1.1 首项改动**：待补充。
+
+## 用户可见结果
+
+- [ ] **O1（R1.1）** 待补充。{prototype}
+"""
+    goal = goal or "TBD."
+    prototype = ""
+    if ui_task:
+        prototype = "\n\n" + render_ui_prototype_block(
+            locale="en",
+            entry="prototype/index.html",
+            preview="prototype/preview.png",
+            status=PENDING_STATUS,
+            digest=None,
+        )
     return f"""# {heading}
 
 ## Goal
 
-{goal}
+1. {goal}
 
 ## Requirements
 
-- TBD
+### R1 Add
 
-## Acceptance Criteria
+- **R1.1 First change**: TBD.
 
-- [ ] TBD
+## User-visible Outcomes
 
-## Notes
-
-- Keep `prd.md` focused on requirements, constraints, and acceptance criteria.
-- Lightweight tasks can remain PRD-only.
-- For complex tasks, add `design.md` for technical design and `implement.md` for execution planning before `task.py start`.
+- [ ] **O1 (R1.1)** TBD.{prototype}
 """
 
 
@@ -330,57 +378,71 @@ def cmd_create(args: argparse.Namespace) -> int:
     """Create a new task."""
     repo_root = get_repo_root()
 
-    # Title and description are checked first, before ensure_tasks_dir and any
-    # other write, so a rejected create leaves the tree untouched. Both are
-    # required non-empty by pre-archive validation; catching that here costs
-    # one retyped command instead of blocking a PR hours later.
     if not strip_blank(args.title):
-        print(colored("Error: title is required", Colors.RED), file=sys.stderr)
-        print(
-            'Pass a non-empty <title> (whitespace only does not count): a task '
-            "with an empty title is refused at archive.",
-            file=sys.stderr,
-        )
+        print(colored(t("task_store.title_required"), Colors.RED), file=sys.stderr)
         return 1
 
     description = strip_blank(getattr(args, "description", None))
     if not description:
         print(colored("Error: --description is required", Colors.RED), file=sys.stderr)
-        print(
-            'Pass --description "<what this task delivers>" (whitespace only does '
-            "not count): a task with an empty description is refused at archive.",
-            file=sys.stderr,
-        )
+        print('Pass --description "<what this task delivers>".', file=sys.stderr)
         return 1
 
     # Validate --meta (CLI source: fail-fast, before any directory is created)
     meta = _parse_meta_pairs(getattr(args, "meta", None))
     if meta is None:
         return 1
+    meta = seed_planning_meta(meta)
 
     # Validate --package (CLI source: fail-fast)
     package: str | None = getattr(args, "package", None)
     if not is_monorepo(repo_root):
         # Single-repo: ignore --package, no package prefix
         if package:
-            print(colored(f"Warning: --package ignored in single-repo project", Colors.YELLOW), file=sys.stderr)
+            print(colored(t("task_store.package_ignored"), Colors.YELLOW), file=sys.stderr)
         package = None
     elif package:
         if not validate_package(package, repo_root):
             packages = get_packages(repo_root)
             available = ", ".join(sorted(packages.keys())) if packages else "(none)"
-            print(colored(f"Error: unknown package '{package}'. Available: {available}", Colors.RED), file=sys.stderr)
+            print(colored(t("task_store.unknown_package", package=package, available=available), Colors.RED), file=sys.stderr)
             return 1
     else:
         # Inferred: default_package → None (no task.json yet for create)
         package = resolve_package(repo_root=repo_root)
+
+    # Validate --workflow (CLI source: fail-fast on invalid id; a missing
+    # library file only warns — it may be saved later via `trellis workflow --save`)
+    workflow_id: str | None = getattr(args, "workflow", None)
+    if workflow_id:
+        if not WORKFLOW_ID_RE.match(workflow_id):
+            print(
+                colored(
+                    t("task_store.workflow_invalid_create", workflow=workflow_id),
+                    Colors.RED,
+                ),
+                file=sys.stderr,
+            )
+            return 1
+        workflow_md = repo_root / DIR_WORKFLOW / DIR_WORKFLOWS / f"{workflow_id}.md"
+        if not workflow_md.is_file():
+            print(
+                colored(
+                    t(
+                        "task_store.workflow_missing_create",
+                        path=f"{DIR_WORKFLOW}/{DIR_WORKFLOWS}/{workflow_id}.md",
+                    ),
+                    Colors.YELLOW,
+                ),
+                file=sys.stderr,
+            )
 
     # Default assignee to current developer
     assignee = args.assignee
     if not assignee:
         assignee = get_developer(repo_root)
         if not assignee:
-            print(colored("Error: No developer set. Run init_developer.py first or use --assignee", Colors.RED), file=sys.stderr)
+            print(colored(t("task_store.no_developer"), Colors.RED), file=sys.stderr)
             print(DEVELOPER_HINT, file=sys.stderr)
             return 1
 
@@ -394,7 +456,7 @@ def cmd_create(args: argparse.Namespace) -> int:
     # let it escape the tasks directory once joined into the dir name.
     slug = args.slug or _slugify(args.title)
     if not slug:
-        print(colored("Error: could not generate slug from title", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.slug_failed"), Colors.RED), file=sys.stderr)
         return 1
 
     if args.slug and ("/" in slug or "\\" in slug or ".." in slug):
@@ -438,9 +500,6 @@ def cmd_create(args: argparse.Namespace) -> int:
                 print(f"Pass only the slug body, e.g. --slug {m.group(3)}", file=sys.stderr)
                 return 1
 
-    # Resolve --parent before anything is created. An explicit --parent that
-    # cannot be linked is a failed request, not a warning: creating the task
-    # anyway leaves a half-specified relationship that reads as success.
     parent_dir: Path | None = None
     parent_data: dict | None = None
     if args.parent:
@@ -451,13 +510,22 @@ def cmd_create(args: argparse.Namespace) -> int:
             return 1
         parent_json_path = parent_dir / FILE_TASK_JSON
         if not parent_json_path.is_file():
-            print(colored(f"Error: Parent task.json not found: {args.parent}", Colors.RED), file=sys.stderr)
-            print("No task was created. Pass an existing task directory to --parent.", file=sys.stderr)
+            print(colored(t("task_store.parent_json_missing", parent=args.parent), Colors.RED), file=sys.stderr)
             return 1
+
         parent_data, parent_reason = read_json_checked(parent_json_path)
         if parent_data is None:
             _report_read_failure(parent_json_path, parent_reason)
-            print("No task was created. Fix the parent task.json, then retry.", file=sys.stderr)
+            return 1
+
+        if not _is_story_parent_task(parent_data):
+            print(
+                colored(
+                    t("task_store.story_parent_required", parent=parent_dir.name),
+                    Colors.RED,
+                ),
+                file=sys.stderr,
+            )
             return 1
 
     dir_name = f"{date_prefix}-{slug}"
@@ -466,9 +534,9 @@ def cmd_create(args: argparse.Namespace) -> int:
 
     archived_task_dir = _find_archived_task_by_dir_name(tasks_dir, dir_name)
     if archived_task_dir:
-        print(colored(f"Error: Task already archived: {dir_name}", Colors.RED), file=sys.stderr)
-        print(f"Archived at: {_repo_relative_path(archived_task_dir, repo_root)}", file=sys.stderr)
-        print("Use a new slug if you intend to create a new task.", file=sys.stderr)
+        print(colored(t("task_store.already_archived", task=dir_name), Colors.RED), file=sys.stderr)
+        print(t("task_store.archived_at", path=_repo_relative_path(archived_task_dir, repo_root)), file=sys.stderr)
+        print(t("task_store.new_slug_hint"), file=sys.stderr)
         return 1
 
     # Reusing a slug on the same day is an ordinary accident, and continuing
@@ -479,18 +547,9 @@ def cmd_create(args: argparse.Namespace) -> int:
         if not getattr(args, "force", False):
             print(colored(f"Error: Task already exists: {dir_name}", Colors.RED), file=sys.stderr)
             print(f"Existing task at: {_repo_relative_path(task_dir, repo_root)}", file=sys.stderr)
-            print(
-                "Use a different --slug, or pass --force to overwrite its task.json.",
-                file=sys.stderr,
-            )
+            print("Use a different --slug, or pass --force to overwrite its task.json.", file=sys.stderr)
             return 1
-        print(
-            colored(
-                f"Warning: --force: overwriting task.json in existing task: {dir_name}",
-                Colors.YELLOW,
-            ),
-            file=sys.stderr,
-        )
+        print(colored(f"Warning: --force: overwriting task.json in existing task: {dir_name}", Colors.YELLOW), file=sys.stderr)
         created_dir = False
     else:
         task_dir.mkdir(parents=True)
@@ -551,10 +610,14 @@ def cmd_create(args: argparse.Namespace) -> int:
         "notes": "",
         "meta": meta,
     }
+    # Optional per-task workflow selection: key present only when opted in,
+    # so tasks without a selection keep today's task.json shape byte-for-byte.
+    if workflow_id:
+        task_data["workflow"] = workflow_id
 
-    # A directory without task.json is not a task: `list` hides it and every
-    # lifecycle command refuses it. Fail here rather than printing "Created
-    # task" and emitting the path for script chaining.
+    if meta.get("ui") == "true":
+        meta["prototype_manifest"] = MANIFEST_RELATIVE_PATH
+
     if not write_json(task_json_path, task_data):
         _report_write_failure(task_json_path)
         print(colored(f"No task was created: {dir_name}", Colors.RED), file=sys.stderr)
@@ -562,16 +625,31 @@ def cmd_create(args: argparse.Namespace) -> int:
             try:
                 task_dir.rmdir()
             except OSError:
-                print(
-                    f"Leftover empty directory: {_repo_relative_path(task_dir, repo_root)}",
-                    file=sys.stderr,
-                )
+                pass
         return 1
+
+    if meta.get("ui") == "true":
+        prototype_dir = task_dir / "prototype"
+        prototype_dir.mkdir(exist_ok=True)
+        write_json(
+            prototype_dir / "manifest.json",
+            {
+                "version": 1,
+                "entry": "prototype/index.html",
+                "preview": "prototype/preview.png",
+                "artifact_digest": None,
+                "status": PENDING_STATUS,
+                "approved_digest": None,
+                "approval_evidence": None,
+            },
+        )
 
     prd_path = task_dir / "prd.md"
     if not prd_path.exists():
         prd_path.write_text(
-            _default_prd_content(args.title, description),
+            _default_prd_content(
+                args.title, description, ui_task=meta.get("ui") == "true"
+            ),
             encoding="utf-8",
         )
 
@@ -590,38 +668,39 @@ def cmd_create(args: argparse.Namespace) -> int:
                 jsonl_path.write_text("", encoding="utf-8")
         created_jsonl = True
 
-    # Establish the bidirectional link. Both sides were validated above, so a
-    # failure here is a write failure, not a bad argument.
+    # Handle --parent: establish bidirectional link after the preflight above.
     if parent_dir is not None and parent_data is not None:
-        parent_json_path = parent_dir / FILE_TASK_JSON
-
-        # Add child to parent's children list
         parent_children = _ensure_children_list(parent_data)
         if dir_name not in parent_children:
             parent_children.append(dir_name)
             parent_data["children"] = parent_children
-            if not write_json(parent_json_path, parent_data):
-                _report_write_failure(parent_json_path)
+            if not write_json(parent_dir / FILE_TASK_JSON, parent_data):
+                _report_write_failure(parent_dir / FILE_TASK_JSON)
                 print(
-                    f"The task exists at {_repo_relative_path(task_dir, repo_root)} but is NOT "
-                    f"linked to {parent_dir.name}. Re-link with: task.py add-subtask "
-                    f"{parent_dir.name} {dir_name}",
+                    t(
+                        "task_store.parent_link_write_failed",
+                        task=_repo_relative_path(task_dir, repo_root),
+                        parent=parent_dir.name,
+                        child=dir_name,
+                    ),
                     file=sys.stderr,
                 )
                 return 1
 
-        # Set parent in child's task.json
         task_data["parent"] = parent_dir.name
         if not write_json(task_json_path, task_data):
             _report_write_failure(task_json_path)
             print(
-                f"Link is half-written: {parent_dir.name} now lists '{dir_name}' as a child, "
-                f"but the new task does not record its parent.",
+                t(
+                    "task_store.child_parent_write_failed",
+                    parent=parent_dir.name,
+                    child=dir_name,
+                ),
                 file=sys.stderr,
             )
             return 1
 
-        print(colored(f"Linked as child of: {parent_dir.name}", Colors.GREEN), file=sys.stderr)
+        print(colored(t("task_store.linked_child", parent=parent_dir.name), Colors.GREEN), file=sys.stderr)
 
     # Auto-activate the new task so the per-turn breadcrumb fires planning
     # state. Best-effort: gracefully degrade if no session identity (CLI run
@@ -680,28 +759,22 @@ def cmd_create(args: argparse.Namespace) -> int:
                                 file=sys.stderr,
                             )
 
-    print(colored(f"Created task: {dir_name}", Colors.GREEN), file=sys.stderr)
+    print(colored(t("task_store.created", task=dir_name), Colors.GREEN), file=sys.stderr)
     print("", file=sys.stderr)
-    print(colored("Next steps:", Colors.BLUE), file=sys.stderr)
-    print("  - Fill prd.md with requirements and acceptance criteria", file=sys.stderr)
-    print("  - Lightweight task: PRD-only is valid", file=sys.stderr)
-    print("  - Complex task: add design.md and implement.md before task.py start", file=sys.stderr)
+    print(colored(t("task_store.next_steps"), Colors.BLUE), file=sys.stderr)
+    print(t("task_store.next_fill_prd"), file=sys.stderr)
+    print(t("task_store.next_lightweight"), file=sys.stderr)
+    print(t("task_store.next_complex"), file=sys.stderr)
+    if meta.get("ui") == "true":
+        print(t("task_store.next_ui_prototype"), file=sys.stderr)
     if created_jsonl:
         print(
-            "  - Curate implement.jsonl / check.jsonl (created empty) as spec/research "
-            "manifests before task.py start when sub-agents need context:",
+            t("task_store.next_curate_jsonl"),
             file=sys.stderr,
         )
-        print(
-            '      one JSON object per line — {"file": "<path>", "reason": "<why>"}; '
-            "spec/research docs only, no code paths",
-            file=sys.stderr,
-        )
-        print(
-            "      list available specs: python3 .trellis/scripts/get_context.py --mode packages",
-            file=sys.stderr,
-        )
-    print("  - Use /trellis:continue or phase context to decide the next step", file=sys.stderr)
+        print('  - Add entries as {"file": "<path>", "reason": "<why>"}', file=sys.stderr)
+        print('  - Inspect specs with python3 .trellis/scripts/get_context.py --mode packages', file=sys.stderr)
+    print(t("task_store.next_continue"), file=sys.stderr)
     print("", file=sys.stderr)
 
     # Output relative path for script chaining
@@ -1107,6 +1180,21 @@ def cmd_rename(args: argparse.Namespace) -> int:
         print("Nothing was renamed.", file=sys.stderr)
         return 1
 
+    child_lists = (task_data.get("children"), task_data.get("subtasks"))
+    if (
+        _is_story_parent_task(task_data)
+        and any(isinstance(children, list) and children for children in child_lists)
+        and not _is_story_parent_task({"id": slug})
+    ):
+        print(
+            colored(
+                t("task_store.story_parent_rename_required", parent=old_name),
+                Colors.RED,
+            ),
+            file=sys.stderr,
+        )
+        return 1
+
     plan = _RenamePlan(
         task_dir=task_dir,
         new_dir=new_dir,
@@ -1260,7 +1348,7 @@ def cmd_archive(args: argparse.Namespace) -> int:
     task_name = args.name
 
     if not task_name:
-        print(colored("Error: Task name is required", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.task_name_required"), Colors.RED), file=sys.stderr)
         return 1
 
     tasks_dir = get_tasks_dir(repo_root)
@@ -1268,21 +1356,13 @@ def cmd_archive(args: argparse.Namespace) -> int:
     # Resolve task directory (supports task name, relative path, or absolute path)
     task_dir = resolve_task_dir(task_name, repo_root)
 
-    if task_dir is None or not task_dir.is_dir():
-        if task_dir is None:
-            # resolve_task_dir already reported why; keep the archive-specific
-            # refusal so it reads the same as the is_within_tasks_dir guard.
-            print(colored(
-                f"Error: refusing to archive '{task_name}': "
-                f"it does not resolve to a task under {tasks_dir}",
-                Colors.RED), file=sys.stderr)
-        else:
-            print(colored(f"Error: Task not found: {task_name}", Colors.RED), file=sys.stderr)
-        print("Active tasks:", file=sys.stderr)
+    if not task_dir or not task_dir.is_dir():
+        print(colored(t("task_store.task_not_found", task=task_name), Colors.RED), file=sys.stderr)
+        print(t("task_store.active_tasks"), file=sys.stderr)
         # Import lazily to avoid circular dependency
         from .tasks import iter_active_tasks
-        for t in iter_active_tasks(tasks_dir):
-            print(f"  - {t.dir_name}/", file=sys.stderr)
+        for task in iter_active_tasks(tasks_dir):
+            print(f"  - {task.dir_name}/", file=sys.stderr)
         return 1
 
     # Refuse to archive anything that isn't a real task directly under
@@ -1434,15 +1514,14 @@ def cmd_archive(args: argparse.Namespace) -> int:
     if "archived_to" in result:
         archive_dest = Path(result["archived_to"])
         year_month = archive_dest.parent.name
-        print(colored(f"Archived: {dir_name} -> archive/{year_month}/", Colors.GREEN), file=sys.stderr)
+        print(colored(t("task_store.archived", task=dir_name, month=year_month), Colors.GREEN), file=sys.stderr)
 
         # Auto-commit unless --no-commit
         if not getattr(args, "no_commit", False):
             if not _auto_commit_archive(dir_name, repo_root, modified_children):
                 print(
                     colored(
-                        "Archive moved on disk, but git auto-commit did not complete. "
-                        "Resolve `git status` before continuing.",
+                        t("task_store.archive_commit_failed"),
                         Colors.RED,
                     ),
                     file=sys.stderr,
@@ -1483,7 +1562,7 @@ def _auto_commit_archive(
     """
     if not get_session_auto_commit(repo_root):
         print(
-            "[OK] session_auto_commit: false — skipping git stage/commit.",
+            t("git.auto_commit_disabled"),
             file=sys.stderr,
         )
         return True
@@ -1499,7 +1578,7 @@ def _auto_commit_archive(
         repo_root, task_name=task_name, modified_children=modified_children
     )
     if not paths:
-        print("[OK] No task changes to commit.", file=sys.stderr)
+        print(t("git.no_task_changes"), file=sys.stderr)
         return True
 
     success, _, err = safe_git_add(paths, repo_root, retry_on_index_lock=True)
@@ -1512,7 +1591,7 @@ def _auto_commit_archive(
             )
         else:
             print(
-                f"[WARN] git add failed: {err.strip() if err else 'unknown error'}",
+                t("git.add_failed", error=err.strip() if err else t("common.unknown_error")),
                 file=sys.stderr,
             )
         return not source_was_tracked
@@ -1538,18 +1617,12 @@ def _auto_commit_archive(
         )
         return not source_was_tracked
 
-    # `source_rel` may only appear in a pathspec while git still knows that
-    # path. `git commit -- <pathspec>` rejects the whole argument list with
-    # "did not match any file(s) known to git" as soon as one entry matches
-    # nothing, and a task that was never committed before archiving has no
-    # source-side deletions staged either (see the `--ignore-unmatch` above).
-    commit_paths = [*paths, source_rel] if source_was_tracked else list(paths)
     rc, _, _ = run_git(
-        ["diff", "--cached", "--quiet", "--", *commit_paths],
+        ["diff", "--cached", "--quiet", "--", *paths, source_rel],
         cwd=repo_root,
     )
     if rc == 0:
-        print("[OK] No task changes to commit.", file=sys.stderr)
+        print(t("git.no_task_changes"), file=sys.stderr)
         return True
 
     commit_msg = f"chore(task): archive {task_name}"
@@ -1558,10 +1631,10 @@ def _auto_commit_archive(
     # chore commit (#579). `source_rel` is included so the source-side
     # deletions staged above land in the same commit.
     rc, _, err = run_git_retry_index_lock(
-        ["commit", "-m", commit_msg, "--", *commit_paths], cwd=repo_root
+        ["commit", "-m", commit_msg, "--", *paths, source_rel], cwd=repo_root
     )
     if rc == 0:
-        print(f"[OK] Auto-committed: {commit_msg}", file=sys.stderr)
+        print(t("git.auto_committed", message=commit_msg), file=sys.stderr)
         return True
     elif stderr_indicates_index_lock(err):
         _print_index_lock_warning(
@@ -1569,7 +1642,7 @@ def _auto_commit_archive(
         )
         return not source_was_tracked
     else:
-        print(f"[WARN] Auto-commit failed: {err.strip()}", file=sys.stderr)
+        print(t("git.auto_commit_failed", error=err.strip()), file=sys.stderr)
         return not source_was_tracked
 
 
@@ -1637,26 +1710,34 @@ def cmd_add_subtask(args: argparse.Namespace) -> int:
     child_json_path = child_dir / FILE_TASK_JSON
 
     if not parent_json_path.is_file():
-        print(colored(f"Error: Parent task.json not found: {args.parent_dir}", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.parent_json_missing", parent=args.parent_dir), Colors.RED), file=sys.stderr)
         return 1
 
     if not child_json_path.is_file():
-        print(colored(f"Error: Child task.json not found: {args.child_dir}", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.child_json_missing", child=args.child_dir), Colors.RED), file=sys.stderr)
         return 1
 
-    parent_data, parent_reason = read_json_checked(parent_json_path)
-    if parent_data is None:
-        _report_read_failure(parent_json_path, parent_reason)
-        return 1
-    child_data, child_reason = read_json_checked(child_json_path)
-    if child_data is None:
-        _report_read_failure(child_json_path, child_reason)
+    parent_data = read_json(parent_json_path)
+    child_data = read_json(child_json_path)
+
+    if not parent_data or not child_data:
+        print(colored(t("task_store.read_json_failed"), Colors.RED), file=sys.stderr)
         return 1
 
     # Check if child already has a parent
     existing_parent = child_data.get("parent")
     if existing_parent:
-        print(colored(f"Error: Child task already has a parent: {existing_parent}", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.child_has_parent", parent=existing_parent), Colors.RED), file=sys.stderr)
+        return 1
+
+    if not _is_story_parent_task(parent_data):
+        print(
+            colored(
+                t("task_store.story_parent_required", parent=parent_dir.name),
+                Colors.RED,
+            ),
+            file=sys.stderr,
+        )
         return 1
 
     # Add child to parent's children list
@@ -1685,7 +1766,7 @@ def cmd_add_subtask(args: argparse.Namespace) -> int:
         )
         return 1
 
-    print(colored(f"Linked: {child_dir.name} -> {parent_dir.name}", Colors.GREEN), file=sys.stderr)
+    print(colored(t("task_store.linked", child=child_dir.name, parent=parent_dir.name), Colors.GREEN), file=sys.stderr)
     return 0
 
 
@@ -1714,20 +1795,18 @@ def cmd_remove_subtask(args: argparse.Namespace) -> int:
     child_json_path = child_dir / FILE_TASK_JSON
 
     if not parent_json_path.is_file():
-        print(colored(f"Error: Parent task.json not found: {args.parent_dir}", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.parent_json_missing", parent=args.parent_dir), Colors.RED), file=sys.stderr)
         return 1
 
     if not child_json_path.is_file():
-        print(colored(f"Error: Child task.json not found: {args.child_dir}", Colors.RED), file=sys.stderr)
+        print(colored(t("task_store.child_json_missing", child=args.child_dir), Colors.RED), file=sys.stderr)
         return 1
 
-    parent_data, parent_reason = read_json_checked(parent_json_path)
-    if parent_data is None:
-        _report_read_failure(parent_json_path, parent_reason)
-        return 1
-    child_data, child_reason = read_json_checked(child_json_path)
-    if child_data is None:
-        _report_read_failure(child_json_path, child_reason)
+    parent_data = read_json(parent_json_path)
+    child_data = read_json(child_json_path)
+
+    if not parent_data or not child_data:
+        print(colored(t("task_store.read_json_failed"), Colors.RED), file=sys.stderr)
         return 1
 
     # Remove child from parent's children list
@@ -1755,7 +1834,7 @@ def cmd_remove_subtask(args: argparse.Namespace) -> int:
         )
         return 1
 
-    print(colored(f"Unlinked: {child_dir.name} from {parent_dir.name}", Colors.GREEN), file=sys.stderr)
+    print(colored(t("task_store.unlinked", child=child_dir.name, parent=parent_dir.name), Colors.GREEN), file=sys.stderr)
     return 0
 
 
@@ -1772,8 +1851,8 @@ def cmd_set_branch(args: argparse.Namespace) -> int:
     branch = args.branch
 
     if not branch:
-        print(colored("Error: Missing arguments", Colors.RED))
-        print("Usage: python3 task.py set-branch <task-dir> <branch-name>")
+        print(colored(t("task_store.missing_arguments"), Colors.RED))
+        print(t("task_store.set_branch_usage"))
         return 1
 
     if not target_dir:
@@ -1784,7 +1863,7 @@ def cmd_set_branch(args: argparse.Namespace) -> int:
 
     task_json = target_dir / FILE_TASK_JSON
     if not task_json.is_file():
-        print(colored(f"Error: task.json not found at {target_dir}", Colors.RED))
+        print(colored(t("task_store.task_json_not_found", path=target_dir), Colors.RED))
         return 1
 
     data, reason = read_json_checked(task_json)
@@ -1797,7 +1876,7 @@ def cmd_set_branch(args: argparse.Namespace) -> int:
         _report_write_failure(task_json)
         return 1
 
-    print(colored(f"✓ Branch set to: {branch}", Colors.GREEN))
+    print(colored(t("task_store.branch_set", branch=branch), Colors.GREEN))
     return 0
 
 
@@ -1814,11 +1893,11 @@ def cmd_set_base_branch(args: argparse.Namespace) -> int:
     base_branch = args.base_branch
 
     if not base_branch:
-        print(colored("Error: Missing arguments", Colors.RED))
-        print("Usage: python3 task.py set-base-branch <task-dir> <base-branch>")
-        print("Example: python3 task.py set-base-branch <dir> develop")
+        print(colored(t("task_store.missing_arguments"), Colors.RED))
+        print(t("task_store.set_base_usage"))
+        print(t("task_store.set_base_example"))
         print()
-        print("This sets the target branch for PR (the branch your feature will merge into).")
+        print(t("task_store.set_base_hint"))
         return 1
 
     if not target_dir:
@@ -1829,7 +1908,7 @@ def cmd_set_base_branch(args: argparse.Namespace) -> int:
 
     task_json = target_dir / FILE_TASK_JSON
     if not task_json.is_file():
-        print(colored(f"Error: task.json not found at {target_dir}", Colors.RED))
+        print(colored(t("task_store.task_json_not_found", path=target_dir), Colors.RED))
         return 1
 
     data, reason = read_json_checked(task_json)
@@ -1842,8 +1921,8 @@ def cmd_set_base_branch(args: argparse.Namespace) -> int:
         _report_write_failure(task_json)
         return 1
 
-    print(colored(f"✓ Base branch set to: {base_branch}", Colors.GREEN))
-    print(f"  PR will target: {base_branch}")
+    print(colored(t("task_store.base_branch_set", branch=base_branch), Colors.GREEN))
+    print(t("task_store.pr_target", branch=base_branch))
     return 0
 
 
@@ -1860,8 +1939,8 @@ def cmd_set_scope(args: argparse.Namespace) -> int:
     scope = args.scope
 
     if not scope:
-        print(colored("Error: Missing arguments", Colors.RED))
-        print("Usage: python3 task.py set-scope <task-dir> <scope>")
+        print(colored(t("task_store.missing_arguments"), Colors.RED))
+        print(t("task_store.set_scope_usage"))
         return 1
 
     if not target_dir:
@@ -1872,7 +1951,7 @@ def cmd_set_scope(args: argparse.Namespace) -> int:
 
     task_json = target_dir / FILE_TASK_JSON
     if not task_json.is_file():
-        print(colored(f"Error: task.json not found at {target_dir}", Colors.RED))
+        print(colored(t("task_store.task_json_not_found", path=target_dir), Colors.RED))
         return 1
 
     data, reason = read_json_checked(task_json)
@@ -1885,7 +1964,7 @@ def cmd_set_scope(args: argparse.Namespace) -> int:
         _report_write_failure(task_json)
         return 1
 
-    print(colored(f"✓ Scope set to: {scope}", Colors.GREEN))
+    print(colored(t("task_store.scope_set", scope=scope), Colors.GREEN))
     return 0
 
 

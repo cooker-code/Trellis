@@ -12,6 +12,7 @@
  */
 
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getAllAgents } from "../templates/reasonix/index.js";
 import {
   collectSkillTemplates,
@@ -22,7 +23,9 @@ import {
 /**
  * The Reasonix file set — written at init and diffed by `trellis update`.
  */
-export function collectReasonixTemplates(): Map<string, string> {
+export function collectReasonixTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const config = AI_TOOLS.reasonix;
   const ctx = config.templateContext;
   const files = new Map<string, string>();
@@ -31,12 +34,14 @@ export function collectReasonixTemplates(): Map<string, string> {
   const agentNames = new Set(getAllAgents().map((a) => a.name));
 
   // Workflow skills filtered to avoid collision with subagent skills.
-  const skills = resolveAllAsSkills(ctx).filter((s) => !agentNames.has(s.name));
+  const skills = resolveAllAsSkills(ctx, language).filter(
+    (s) => !agentNames.has(s.name),
+  );
 
   for (const [filePath, content] of collectSkillTemplates(
     ".reasonix/skills",
     skills,
-    resolveBundledSkills(ctx),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }

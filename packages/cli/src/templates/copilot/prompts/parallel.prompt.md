@@ -140,7 +140,7 @@ Use this shape:
 ## Requirements
 - ...
 
-## Acceptance Criteria
+## User-visible Outcomes
 - [ ] ...
 ```
 

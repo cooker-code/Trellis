@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   collectBothTemplates,
@@ -17,13 +18,16 @@ import {
  * - hooks/*.py — shared hook scripts
  * - settings.json — hook configuration
  */
-export function collectCodebuddyTemplates(): Map<string, string> {
+export function collectCodebuddyTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = collectBothTemplates(
     AI_TOOLS.codebuddy.templateContext,
     (n) => `.codebuddy/commands/trellis/${n}.md`,
     ".codebuddy/skills",
+    language,
   );
-  for (const agent of getAllAgents()) {
+  for (const agent of getAllAgents(language)) {
     files.set(`.codebuddy/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".codebuddy/hooks", "codebuddy")) {

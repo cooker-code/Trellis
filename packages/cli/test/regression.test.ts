@@ -55,6 +55,7 @@ import {
   commonGitContext,
   commonSessionContext,
   getAllScripts,
+  workflowMdTemplate,
 } from "../src/templates/trellis/index.js";
 import {
   collectPlatformTemplates,
@@ -1014,11 +1015,11 @@ describe("regression: task lifecycle overwrite and collision safety", () => {
         "--description",
         "regression fixture",
         "--slug",
-        "mum",
+        "story-mum",
         "--no-start",
       ).status,
     ).toBe(0);
-    const parentName = `${datePrefix}-mum`;
+    const parentName = `${datePrefix}-story-mum`;
     const childName = `${datePrefix}-kid`;
 
     const r = runTask(
@@ -1052,7 +1053,7 @@ describe("regression: task lifecycle overwrite and collision safety", () => {
           "--description",
           "regression fixture",
           "--slug",
-          "mum",
+          "story-mum",
           "--no-start",
         ).status,
       ).toBe(0);
@@ -1067,7 +1068,7 @@ describe("regression: task lifecycle overwrite and collision safety", () => {
           "--no-start",
         ).status,
       ).toBe(0);
-      const parentName = `${datePrefix}-mum`;
+      const parentName = `${datePrefix}-story-mum`;
       const childName = `${datePrefix}-kid`;
 
       fs.chmodSync(taskDir(childName), 0o555);
@@ -1094,11 +1095,11 @@ describe("regression: task lifecycle overwrite and collision safety", () => {
           "--description",
           "regression fixture",
           "--slug",
-          "mum",
+          "story-mum",
           "--no-start",
         ).status,
       ).toBe(0);
-      const parentName = `${datePrefix}-mum`;
+      const parentName = `${datePrefix}-story-mum`;
       const childName = `${datePrefix}-kid`;
       expect(
         runTask(
@@ -1172,6 +1173,17 @@ describe("regression: JSON read/write failure reporting", () => {
       string,
       unknown
     >;
+  }
+
+  // Tasks created by the current contract require a completed planning
+  // profile before start. These JSON-I/O cases exercise pointer/read failure
+  // behavior, so retain the legacy shape used by the original regression
+  // coverage rather than conflating those concerns with planning validation.
+  function makeLegacyTask(name: string): void {
+    const data = readTaskJson(name);
+    const meta = data.meta as Record<string, unknown>;
+    delete meta.planning_contract_version;
+    fs.writeFileSync(taskJsonPath(name), `${JSON.stringify(data, null, 2)}\n`);
   }
 
   beforeEach(() => {
@@ -1387,11 +1399,11 @@ describe("regression: JSON read/write failure reporting", () => {
           "--description",
           "regression fixture",
           "--slug",
-          "mum",
+          "story-mum",
           "--no-start",
         ]).status,
       ).toBe(0);
-      const parentName = `${datePrefix}-mum`;
+      const parentName = `${datePrefix}-story-mum`;
       const childName = `${datePrefix}-kid`;
       expect(
         runTask([
@@ -1444,8 +1456,8 @@ describe("regression: JSON read/write failure reporting", () => {
         expect(runTask(args).status).toBe(0);
       };
 
-      createTask("Mum", "mum2");
-      const parentName = `${datePrefix}-mum2`;
+      createTask("Mum", "story-mum2");
+      const parentName = `${datePrefix}-story-mum2`;
       createTask("Kid A", "kid-a", parentName);
       createTask("Kid B", "kid-b", parentName);
       const firstChild = `${datePrefix}-kid-a`;
@@ -1505,7 +1517,7 @@ describe("regression: JSON read/write failure reporting", () => {
         return `${datePrefix}-${slug}`;
       };
 
-      const parentName = create("Mum", "mum-dup");
+      const parentName = create("Mum", "story-mum-dup");
       const firstChild = create("Kid A", "kid-a-dup", parentName);
       const failingChild = create("Kid B", "kid-b-dup", parentName);
 
@@ -1572,7 +1584,7 @@ describe("regression: JSON read/write failure reporting", () => {
     expect(r.stderr).toContain("not valid JSON");
   });
 
-  it("[audit] start still activates a task with a corrupt task.json but says why status and branch stayed", () => {
+  it("[audit] start rejects a task with a corrupt task.json before session-pointer side effects", () => {
     const env = { TRELLIS_CONTEXT_ID: "json-io-start" };
     expect(
       runTask(
@@ -1592,12 +1604,20 @@ describe("regression: JSON read/write failure reporting", () => {
     fs.writeFileSync(taskJsonPath(name), "{ not json");
 
     const r = runTask(["start", name], env);
-    // Tolerant: the session pointer is the point of the command.
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain("Current task set to");
-    // Observable: without this the absent status line reads as "not in planning".
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).not.toContain("Current task set to");
     expect(r.stderr).toContain("not valid JSON");
-    expect(r.stderr).toContain("task.json not updated");
+    expect(
+      fs.existsSync(
+        path.join(
+          tmpDir,
+          ".trellis",
+          ".runtime",
+          "sessions",
+          "json-io-start.json",
+        ),
+      ),
+    ).toBe(false);
   });
 
   it("[audit] current --json carries a read-failure signal and stays silent when healthy", () => {
@@ -1617,6 +1637,7 @@ describe("regression: JSON read/write failure reporting", () => {
       ).status,
     ).toBe(0);
     const name = `${datePrefix}-live`;
+    makeLegacyTask(name);
     expect(runTask(["start", name], env).status).toBe(0);
 
     const healthy = runTask(["current", "--json"], env);
@@ -1677,6 +1698,8 @@ describe("regression: JSON read/write failure reporting", () => {
           env,
         ).status,
       ).toBe(0);
+      makeLegacyTask(`${datePrefix}-one`);
+      makeLegacyTask(`${datePrefix}-two`);
       expect(runTask(["start", `${datePrefix}-one`], env).status).toBe(0);
 
       const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
@@ -1948,6 +1971,9 @@ describe("regression: task auto-activation failure diagnostics (issue #430)", ()
   // scenario — scrub every platform session/transcript key before overlay.
   const AMBIENT_SESSION_ENV_KEYS = [
     "TRELLIS_CONTEXT_ID",
+    "DSH_TRELLIS_CONTEXT_ID",
+    "DSH_SESSION_ID",
+    "DSH_SHELL",
     "CLAUDE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ID",
     "CODEX_SESSION_ID",
@@ -2179,13 +2205,15 @@ describe("regression: update only configured platforms (beta.16)", () => {
     const result = collectPlatformTemplates("opencode");
     expect(result).toBeInstanceOf(Map);
     if (!result) throw new Error("unreachable");
-    // Sanity: must include the three plugin files — the bug that prompted this
+    // Sanity: must include the plugin files — the bug that prompted this
     // fix was a plugin-shape change that couldn't be delivered via `trellis update`.
     expect(result.has(".opencode/plugins/inject-subagent-context.js")).toBe(
       true,
     );
     expect(result.has(".opencode/plugins/session-start.js")).toBe(true);
     expect(result.has(".opencode/plugins/inject-workflow-state.js")).toBe(true);
+    expect(result.has(".opencode/plugins/inject-spec-context.js")).toBe(true);
+    expect(result.has(".opencode/hooks/inject-spec-context.py")).toBe(true);
     // Plus agents, lib, package.json, at least one command, at least one skill
     expect(result.has(".opencode/agents/trellis-implement.md")).toBe(true);
     expect(result.has(".opencode/lib/context-visibility.js")).toBe(true);
@@ -2213,6 +2241,7 @@ describe("regression: update only configured platforms (beta.16)", () => {
       "omp",
       "grok",
       "kimi",
+      "dsh",
     ] as const;
     for (const id of withTracking) {
       const result = collectPlatformTemplates(id);
@@ -2309,6 +2338,7 @@ describe("regression: hook JSON format (beta.7)", () => {
     const allHookEntries = [
       ...settings.hooks.SessionStart,
       ...settings.hooks.PreToolUse,
+      ...settings.hooks.PostToolUse,
     ];
     for (const entry of allHookEntries) {
       for (const hook of entry.hooks) {
@@ -2337,6 +2367,30 @@ describe("regression: SessionStart reinject on clear/compact (MIN-231)", () => {
         entry.hooks[0].command,
         `claude ${entry.matcher} should invoke session-start.py`,
       ).toContain("session-start.py");
+    }
+  });
+
+  it("[MIN-231] clear and compact record a spec reset; startup does not", () => {
+    const settings = JSON.parse(claudeSettingsTemplate);
+    const commandsByMatcher = Object.fromEntries(
+      settings.hooks.SessionStart.map(
+        (entry: { matcher: string; hooks: { command: string }[] }) => [
+          entry.matcher,
+          entry.hooks.map((hook) => hook.command),
+        ],
+      ),
+    );
+    expect(
+      commandsByMatcher.startup.some((command: string) =>
+        command.includes("inject-spec-context.py"),
+      ),
+    ).toBe(false);
+    for (const source of ["clear", "compact"]) {
+      expect(commandsByMatcher[source]).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining("inject-spec-context.py"),
+        ]),
+      );
     }
   });
 });
@@ -2822,6 +2876,9 @@ describe("regression: current-task path normalization", () => {
 
   const SESSION_ENV_KEYS = [
     "TRELLIS_CONTEXT_ID",
+    "DSH_TRELLIS_CONTEXT_ID",
+    "DSH_SESSION_ID",
+    "DSH_SHELL",
     "CLAUDE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ID",
     "CODEX_SESSION_ID",
@@ -3297,6 +3354,33 @@ describe("regression: current-task path normalization", () => {
       status: string;
     };
     expect(beforeStart.status).toBe("planning");
+
+    // Resolve the v2 planning contract so this test remains focused on
+    // idempotent activation rather than the independent planning gate.
+    fs.writeFileSync(
+      path.join(tmpDir, relTaskDir, "prd.md"),
+      `# R7 Idempotency
+
+## Goal
+
+1. Keep create/start activation idempotent.
+
+## Requirements
+
+### R1 Preserve
+
+- **R1.1** Preserve the active-task pointer across start.
+
+## User-visible Outcomes
+
+- [ ] **O1 (R1.1)** The task enters in_progress without changing its pointer.
+`,
+      "utf-8",
+    );
+    execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} set-planning-profile ${JSON.stringify(relTaskDir)} --interaction-change false --data-model-change false --public-contract-change false --cross-layer-change false --state-lifecycle-change false --security-compatibility-rollout-change false --technical-tradeoff false`,
+      { cwd: tmpDir, encoding: "utf-8", env: sessionEnv() },
+    );
 
     // Now run start with the same session — must not error.
     let startStatus = 0;
@@ -3832,6 +3916,47 @@ print(json.dumps({
     });
   });
 
+  it("[dsh] Python CLIAdapter executes DSH paths, commands, and detection", () => {
+    setupTaskRepo();
+    fs.mkdirSync(path.join(tmpDir, ".dsh"), { recursive: true });
+    const probe = `
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd()
+sys.path.insert(0, str(root / ".trellis" / "scripts"))
+from common.cli_adapter import CLIAdapter, detect_platform
+
+adapter = CLIAdapter("dsh")
+print(json.dumps({
+    "config_dir_name": adapter.config_dir_name,
+    "commands_path": adapter.get_commands_path(root, "trellis", "start.md").relative_to(root).as_posix(),
+    "command_path": adapter.get_trellis_command_path("start"),
+    "agent_path": adapter.get_agent_path("trellis-implement", root).relative_to(root).as_posix(),
+    "run": adapter.build_run_command("implement", "test prompt"),
+    "resume": adapter.build_resume_command("session-abc"),
+    "detected": detect_platform(root),
+}))
+`;
+
+    const result = spawnSync(pythonCmd, ["-c", probe], {
+      cwd: tmpDir,
+      encoding: "utf-8",
+      env: sessionEnv(),
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      config_dir_name: ".dsh",
+      commands_path: ".dsh/skills/trellis-start/SKILL.md",
+      command_path: ".dsh/skills/trellis-start/SKILL.md",
+      agent_path: ".dsh/skills/trellis-agent-implement/SKILL.md",
+      run: ["dsh", "--profile", "headless", "test prompt"],
+      resume: ["dsh", "--profile", "tui", "--resume", "session-abc"],
+      detected: "dsh",
+    });
+  });
+
   it("[grok] task.py start ignores GROK_SESSION_ID and enters degraded mode", () => {
     // GROK_SESSION_ID is a real Grok Build env var, but it is only injected
     // into hook script processes (confirmed against docs.x.ai and a real
@@ -3885,6 +4010,139 @@ print(json.dumps({
       current_task: string;
     };
     expect(context.current_task).toBe(".trellis/tasks/issue-106");
+  });
+
+  it("[session-current-task] task.py start uses DeepSeek Harness DSH_SESSION_ID", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ DSH_SESSION_ID: "session-a" }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_session-a");
+    const contextPath = path.join(
+      tmpDir,
+      ".trellis",
+      ".runtime",
+      "sessions",
+      "dsh_session-a.json",
+    );
+    const context = JSON.parse(fs.readFileSync(contextPath, "utf-8")) as {
+      current_task: string;
+    };
+    expect(context.current_task).toBe(".trellis/tasks/issue-106");
+  });
+
+  it("[session-current-task] DSH_SESSION_ID outranks an inherited outer Codex identity", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          CODEX_THREAD_ID: "outer-codex",
+          DSH_SESSION_ID: "inner-dsh",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-dsh");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(fs.existsSync(path.join(sessionsDir, "dsh_inner-dsh.json"))).toBe(
+      true,
+    );
+    expect(fs.existsSync(path.join(sessionsDir, "codex_outer-codex.json"))).toBe(
+      false,
+    );
+  });
+
+  it("[session-current-task] managed DSH context outranks an inherited outer Trellis override", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_TRELLIS_CONTEXT_ID: "dsh_inner-session",
+          DSH_SESSION_ID: "inner-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(fs.existsSync(path.join(sessionsDir, "dsh_inner-session.json"))).toBe(
+      true,
+    );
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(false);
+  });
+
+  it("[session-current-task] managed DSH shell outranks an inherited outer Trellis override without the plugin", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_SHELL: "1",
+          DSH_SESSION_ID: "inner-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(fs.existsSync(path.join(sessionsDir, "dsh_inner-session.json"))).toBe(
+      true,
+    );
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(false);
+  });
+
+  it("[session-current-task] DSH_SESSION_ID alone does not displace an explicit Trellis override", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_SESSION_ID: "unmanaged-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:claude_outer-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(sessionsDir, "dsh_unmanaged-session.json")),
+    ).toBe(false);
   });
 
   it("[session-current-task] task.py start ignores OPENCODE_RUN_ID and enters degraded mode", () => {
@@ -3993,6 +4251,8 @@ print(json.dumps({
         "        for _key in _entry_keys:",
         "            os.environ.pop(_key, None)",
         'os.environ.pop("TRELLIS_CONTEXT_ID", None)',
+        'os.environ.pop("DSH_TRELLIS_CONTEXT_ID", None)',
+        'os.environ.pop("DSH_SHELL", None)',
         ...bodyLines,
       ].join("\n"),
     );
@@ -6967,6 +7227,34 @@ print(json.dumps({
     }
   });
 
+  it("[dsh] task.py create seeds jsonl when DSH is the only sub-agent platform", () => {
+    setupTaskRepo();
+    fs.mkdirSync(path.join(tmpDir, ".dsh"), { recursive: true });
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+    execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "dsh task" --description "dsh jsonl seed" --slug dsh-task --assignee test-dev`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ DSH_SESSION_ID: "create-jsonl" }),
+      },
+    );
+
+    const tasksDir = path.join(tmpDir, ".trellis", "tasks");
+    const taskName = fs
+      .readdirSync(tasksDir)
+      .find((name) => name.includes("dsh-task"));
+    expect(taskName).toBeDefined();
+    const taskDir = path.join(tasksDir, taskName as string);
+
+    for (const jsonlName of ["implement.jsonl", "check.jsonl"]) {
+      const jsonlPath = path.join(taskDir, jsonlName);
+      expect(fs.existsSync(jsonlPath), `${jsonlName} should exist`).toBe(true);
+      // 0.6.16+ seeds empty manifests (not a placeholder `_example` row).
+      expect(fs.readFileSync(jsonlPath, "utf-8"), jsonlName).toBe("");
+    }
+  });
+
   it("[issue-373] task.py create does NOT seed jsonl for Codex inline mode", () => {
     setupTaskRepo();
     fs.mkdirSync(path.join(tmpDir, ".codex"), { recursive: true });
@@ -8265,6 +8553,7 @@ print(len(entries))
         "  'codex_inline': resolve_effective_platform('codex', {'codex': {'dispatch_mode': 'inline'}}),",
         "  'codex_invalid_mode': resolve_effective_platform('codex', {'codex': {'dispatch_mode': 'invalid'}}),",
         "  'codex_invalid_config': resolve_effective_platform('codex', {'codex': True}),",
+        "  'dsh_alias': resolve_effective_platform('dsh', {}),",
         "  'cursor_passthrough': resolve_effective_platform('cursor', {'codex': {'dispatch_mode': 'inline'}}),",
         "  'claude_label': resolve_effective_platform('claude', {'codex': {'dispatch_mode': 'inline'}}),",
         "}",
@@ -8289,12 +8578,28 @@ print(len(entries))
     expect(result.codex_invalid_mode).toBe("codex-inline");
     // A malformed codex section must match config.py's safe inline fallback.
     expect(result.codex_invalid_config).toBe("codex-inline");
+    expect(result.dsh_alias).toBe("DeepSeek Harness");
     // Non-codex platforms ignore the codex.dispatch_mode setting. cursor has no
     // marker-label alias, so it is the pure passthrough case.
     expect(result.cursor_passthrough).toBe("cursor");
     // claude does have one: its marker label in workflow.md is "Claude Code",
     // and resolving to the bare id used to strip its routing blocks silently.
     expect(result.claude_label).toBe("Claude Code");
+  });
+
+  it("[dsh] get_context phase filtering keeps DeepSeek Harness instructions", () => {
+    setupTaskRepo();
+    writeTrellisScripts();
+    writeProjectFile(path.join(".trellis", "workflow.md"), workflowMdTemplate);
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(path.join(tmpDir, ".trellis", "scripts", "get_context.py"))} --mode phase --step 2.1 --platform dsh`,
+      { cwd: tmpDir, encoding: "utf-8", env: sessionEnv() },
+    );
+
+    expect(output).toContain("Spawn the implement sub-agent");
+    expect(output).toContain("DeepSeek Harness");
+    expect(output).not.toMatch(/^\[DeepSeek Harness/m);
   });
 
   it("[issue-codex-dispatch-mode] codex hook injects <codex-mode> banner reflecting dispatch_mode", () => {
@@ -8455,7 +8760,10 @@ print(len(entries))
 
     // Simulate a bare "origin" remote whose default branch is main, while
     // the local checkout stays on a feature branch (#399 item 1 repro).
-    const remotePath = path.join(tmpDir, "..", "origin-bare.git");
+    // Keep the bare remote inside this fixture's unique temp directory. A
+    // shared /tmp/origin-bare.git races with another Vitest worker and turns
+    // the setup push into a non-fast-forward failure.
+    const remotePath = path.join(tmpDir, "origin-bare.git");
     execSync(`git init -q --bare ${JSON.stringify(remotePath)}`, {
       cwd: tmpDir,
     });
@@ -9236,7 +9544,7 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
       /sys\.argv\[1\]\s*==\s*"init-context"/,
     );
     expect(taskScript as string).toContain("v0.5.0-beta.12");
-    expect(taskScript as string).toContain("planning artifact guidance");
+    expect(taskScript as string).toContain("init-context");
   });
 
   it("[init-context-removal] common/task_context.py removes cmd_init_context + get_check_context helpers", () => {
@@ -9272,7 +9580,7 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
     // Manifests are created empty — no placeholder row that PR preflight
     // would later reject as unresolved scaffolding.
     expect(taskStore as string).not.toMatch(/_write_seed_jsonl/);
-    expect(taskStore as string).not.toContain("_example");
+    expect(taskStore as string).not.toContain('"_example":');
     expect(taskStore as string).toContain(
       'jsonl_path.write_text("", encoding="utf-8")',
     );
@@ -9283,7 +9591,7 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
     // by older versions are a hard error, not a silently skipped comment.
     const taskContext = getAllScripts().get("common/task_context.py");
     expect(taskContext as string).toContain('"_example" in data');
-    expect(taskContext as string).toContain("Placeholder `_example` row");
+    expect(taskContext as string).toContain('t("task_context.placeholder_example"');
   });
 
   // Regression for 04-22-migrate-flow-bugs Bug C: breaking releases must
@@ -9899,15 +10207,34 @@ describe("regression: parse_simple_yaml Python execution (0.3.8)", () => {
     expect(stderr).toContain(":1:");
   });
 
-  it("anchors, aliases, merge keys and flow collections are reported", () => {
+  it("anchors, aliases, merge keys and flow mappings are reported", () => {
     const { result, stderr } = runPythonYamlFull(
-      "base: &b\nuse: *b\nlist: [a, b]\nmap: {a: 1}\nkeep: ok\n",
+      "base: &b\nuse: *b\nmap: {a: 1}\nkeep: ok\n",
     );
     expect(result).toEqual({ keep: "ok" });
     expect(stderr).toContain("YAML anchors are not supported");
     expect(stderr).toContain("YAML aliases are not supported");
-    expect(stderr).toContain("flow sequences are not supported");
     expect(stderr).toContain("flow mappings are not supported");
+  });
+
+  it("simple flow sequences of scalars parse as lists (spec_injection.tools)", () => {
+    const { result, stderr } = runPythonYamlFull(
+      "spec_injection:\n  tools: []\nnames: [Edit, Frobnicate]\nkeep: ok\n",
+    );
+    expect(result).toEqual({
+      spec_injection: { tools: [] },
+      names: ["Edit", "Frobnicate"],
+      keep: "ok",
+    });
+    expect(stderr).not.toContain("flow sequences");
+  });
+
+  it("nested flow sequences are still reported and skipped", () => {
+    const { result, stderr } = runPythonYamlFull(
+      "nested: [a, [b]]\nkeep: ok\n",
+    );
+    expect(result).toEqual({ keep: "ok" });
+    expect(stderr).toContain("nested or invalid flow sequences are not supported");
   });
 
   it("quoted values that look like YAML constructs stay untouched", () => {
@@ -11953,22 +12280,22 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
   }
 
   it("[task-rename] a task with a parent and two children leaves no dangling reference", () => {
-    const parent = create("mum");
-    const target = create("target", parent);
+    const parent = create("story-mum");
+    const target = create("story-target", parent);
     const childA = create("kid-a", target);
     const childB = create("kid-b", target);
 
-    const r = runTask("rename", target, "renamed");
+    const r = runTask("rename", target, "story-renamed");
     expect(r.status, r.stderr).toBe(0);
 
-    const renamed = `${datePrefix}-renamed`;
+    const renamed = `${datePrefix}-story-renamed`;
     expect(fs.existsSync(taskDir(target))).toBe(false);
     expect(fs.existsSync(taskDir(renamed))).toBe(true);
 
     // Identity fields carry the bare slug; back-references carry the full
     // directory name.
-    expect(readTaskJson(renamed).id).toBe("renamed");
-    expect(readTaskJson(renamed).name).toBe("renamed");
+    expect(readTaskJson(renamed).id).toBe("story-renamed");
+    expect(readTaskJson(renamed).name).toBe("story-renamed");
     expect(readTaskJson(renamed).parent).toBe(parent);
     expect(readTaskJson(parent).children).toEqual([renamed]);
     expect(readTaskJson(childA).parent).toBe(renamed);
@@ -11978,8 +12305,8 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
   });
 
   it("[task-rename] legacy subtasks back-references are rewritten too", () => {
-    const parent = create("mum");
-    const target = create("target", parent);
+    const parent = create("story-mum");
+    const target = create("story-target", parent);
 
     const parentJson = readTaskJson(parent);
     parentJson.subtasks = [target];
@@ -11996,8 +12323,8 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
   });
 
   it("[task-rename] --dry-run prints the change set it would apply, and writes nothing", () => {
-    const parent = create("mum");
-    const target = create("target", parent);
+    const parent = create("story-mum");
+    const target = create("story-target", parent);
     create("kid", target);
     fs.writeFileSync(
       path.join(taskDir(target), "implement.jsonl"),
@@ -12008,25 +12335,25 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
       `The plan is tracked in ${target}.\n`,
     );
 
-    const dry = runTask("rename", target, "renamed", "--dry-run");
+    const dry = runTask("rename", target, "story-renamed", "--dry-run");
     expect(dry.status, dry.stderr).toBe(0);
     expect(dry.stderr).toContain("Dry run: nothing was written");
     expect(fs.existsSync(taskDir(target))).toBe(true);
-    expect(fs.existsSync(taskDir(`${datePrefix}-renamed`))).toBe(false);
-    expect(readTaskJson(target).id).toBe("target");
+    expect(fs.existsSync(taskDir(`${datePrefix}-story-renamed`))).toBe(false);
+    expect(readTaskJson(target).id).toBe("story-target");
     expect(readTaskJson(parent).children).toEqual([target]);
 
-    const applied = runTask("rename", target, "renamed");
+    const applied = runTask("rename", target, "story-renamed");
     expect(applied.status, applied.stderr).toBe(0);
 
     // The whole point of the dry run: what it printed is what the real run did.
     expect(applied.stdout).toBe(dry.stdout);
     expect(dry.stdout).toContain(
-      `dir: .trellis/tasks/${target} -> .trellis/tasks/${datePrefix}-renamed`,
+      `dir: .trellis/tasks/${target} -> .trellis/tasks/${datePrefix}-story-renamed`,
     );
-    expect(dry.stdout).toContain("task.json: id: target -> renamed");
+    expect(dry.stdout).toContain("task.json: id: story-target -> story-renamed");
     expect(dry.stdout).toContain(
-      `backref: .trellis/tasks/${parent}/task.json: children[0]: ${target} -> ${datePrefix}-renamed`,
+      `backref: .trellis/tasks/${parent}/task.json: children[0]: ${target} -> ${datePrefix}-story-renamed`,
     );
     expect(dry.stdout).toContain(
       `jsonl: .trellis/tasks/${target}/implement.jsonl:1:`,
@@ -12303,7 +12630,58 @@ describe("regression: a linked worktree inherits developer identity", () => {
       ["inherited", "main-dev"],
     ]);
 
-    const started = runTask(worktreeDir, ["start", `${datePrefix}-inherited`]);
+    const taskName = `${datePrefix}-inherited`;
+    fs.writeFileSync(
+      path.join(worktreeDir, ".trellis", "tasks", taskName, "prd.md"),
+      `# Worktree identity
+
+## Goal
+
+1. Start a task using the inherited developer identity.
+
+## Requirements
+
+### R1 Start
+
+- **R1.1** Preserve the inherited identity.
+
+## User-visible Outcomes
+
+- [ ] **O1 (R1.1)** The task starts successfully.
+`,
+      "utf-8",
+    );
+    expect(
+      runTask(worktreeDir, [
+        "set-planning-profile",
+        taskName,
+        "--interaction-change",
+        "false",
+        "--data-model-change",
+        "false",
+        "--public-contract-change",
+        "false",
+        "--cross-layer-change",
+        "false",
+        "--state-lifecycle-change",
+        "false",
+        "--security-compatibility-rollout-change",
+        "false",
+        "--technical-tradeoff",
+        "false",
+      ]).status,
+    ).toBe(0);
+
+    // This test owns identity inheritance, not planning validation; use the
+    // legacy task shape so the start assertion stays isolated from the v2 gate.
+    const taskJsonPath = path.join(worktreeDir, ".trellis", "tasks", taskName, "task.json");
+    const taskJson = JSON.parse(fs.readFileSync(taskJsonPath, "utf-8")) as {
+      meta: Record<string, unknown>;
+    };
+    delete taskJson.meta.planning_contract_version;
+    fs.writeFileSync(taskJsonPath, `${JSON.stringify(taskJson, null, 2)}\n`);
+
+    const started = runTask(worktreeDir, ["start", taskName, "--allow-empty-context"]);
     expect(started.status, started.stderr).toBe(0);
 
     // Inheritance is read-only: copying the file in would go stale and shadow

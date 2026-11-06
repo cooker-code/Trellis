@@ -1,6 +1,7 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getClaudeTemplatePath } from "../templates/extract.js";
 import {
   getSettingsTemplate,
@@ -68,7 +69,9 @@ function injectStatusLine(content: string): string {
  * this tree's hooks/ is the opt-in statusline, which `configureClaude` adds
  * on request.
  */
-function walkClaudeTemplateDir(): Map<string, string> {
+function walkClaudeTemplateDir(
+  language: SupportedLanguage,
+): Map<string, string> {
   const files = new Map<string, string>();
   const sourcePath = getClaudeTemplatePath();
 
@@ -76,8 +79,12 @@ function walkClaudeTemplateDir(): Map<string, string> {
     const absDir = path.join(sourcePath, relDir);
     for (const entry of readdirSync(absDir)) {
       if (shouldExclude(entry)) continue;
+      if (entry.endsWith(".zh.md") && language !== "zh") continue;
       const absEntry = path.join(absDir, entry);
-      const relEntry = relDir ? path.join(relDir, entry) : entry;
+      const logicalEntry = entry.endsWith(".zh.md")
+        ? entry.replace(/\.zh\.md$/, ".md")
+        : entry;
+      const relEntry = relDir ? path.join(relDir, logicalEntry) : logicalEntry;
       if (statSync(absEntry).isDirectory()) {
         if (relEntry === "commands" || relEntry === "hooks") continue;
         walk(relEntry);
@@ -106,17 +113,19 @@ function walkClaudeTemplateDir(): Map<string, string> {
  *
  * The opt-in statusline is deliberately absent — see `configureClaude`.
  */
-export function collectClaudeTemplates(): Map<string, string> {
+export function collectClaudeTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const ctx = AI_TOOLS["claude-code"].templateContext;
-  const files = walkClaudeTemplateDir();
+  const files = walkClaudeTemplateDir(language);
 
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.claude/commands/trellis/${cmd.name}.md`, cmd.content);
   }
   for (const [filePath, content] of collectSkillTemplates(
     ".claude/skills",
-    resolveSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
@@ -141,7 +150,7 @@ export async function configureClaude(
   cwd: string,
   options?: PlatformConfigureOptions,
 ): Promise<void> {
-  const files = collectClaudeTemplates();
+  const files = collectClaudeTemplates(options?.language ?? DEFAULT_LANGUAGE);
 
   if (options?.withStatusline === true) {
     const settings = getSettingsTemplate();

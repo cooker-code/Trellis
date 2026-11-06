@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   getAllAgents,
   getAllHooks,
@@ -156,18 +157,20 @@ export function preserveCodexAgentModelKeys(
  *   main session; SubagentStart is registered for role-specific shared context.
  * - .codex/config.toml — platform config.
  */
-export function collectCodexTemplates(): Map<string, string> {
+export function collectCodexTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = new Map<string, string>();
   const ctx = AI_TOOLS.codex.templateContext;
 
   for (const [filePath, content] of collectSkillTemplates(
     ".agents/skills",
-    resolveAllAsSkillsNeutral(ctx),
-    resolveBundledSkills(ctx),
+    resolveAllAsSkillsNeutral(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
-  for (const agent of getAllAgents()) {
+  for (const agent of getAllAgents(language)) {
     files.set(`.codex/agents/${agent.name}.toml`, agent.content);
   }
   for (const hook of getAllHooks()) {
@@ -188,13 +191,18 @@ export function collectCodexTemplates(): Map<string, string> {
  * Configure Codex by writing `collectCodexTemplates`, plus the one piece of
  * behavior a `Map<path, content>` cannot carry.
  */
-export async function configureCodex(cwd: string): Promise<void> {
+export async function configureCodex(
+  cwd: string,
+  options?: { language?: SupportedLanguage },
+): Promise<void> {
   // Build map → post-process map → write. Rendered up front so the preserved
   // user keys are grafted onto exactly the bytes `trellis update` compares
   // against — update.ts runs preserveCodexAgentModelKeys over its already
   // rendered map too, and the two must agree. writeTemplateMap re-renders,
   // which is a no-op (replacePythonCommandLiterals is idempotent).
-  const files = renderTemplateMap(collectCodexTemplates());
+  const files = renderTemplateMap(
+    collectCodexTemplates(options?.language ?? DEFAULT_LANGUAGE),
+  );
   preserveCodexAgentModelKeys(cwd, files);
   await writeTemplateMap(cwd, files);
 

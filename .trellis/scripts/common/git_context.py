@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 
 from .git import run_git
+from .i18n import set_locale, t
 from .session_context import (
     get_context_json,
     get_context_text,
@@ -27,6 +28,8 @@ from .packages_context import (
     get_context_packages_text,
     get_context_packages_json,
 )
+from .paths import get_repo_root
+from .spec_match import match_specs_for_file
 from .trellis_config import read_trellis_config
 from .workflow_phase import (
     filter_platform,
@@ -47,27 +50,32 @@ def main() -> None:
     """CLI entry point."""
     import argparse
 
-    parser = argparse.ArgumentParser(description="Get Session Context for AI Agent")
+    set_locale()
+    parser = argparse.ArgumentParser(description=t("context.arg_description"))
     parser.add_argument(
         "--json",
         "-j",
         action="store_true",
-        help="Output in JSON format (works with any --mode)",
+        help=t("context.arg_json"),
     )
     parser.add_argument(
         "--mode",
         "-m",
-        choices=["default", "record", "packages", "phase"],
+        choices=["default", "record", "packages", "phase", "spec"],
         default="default",
-        help="Output mode: default (full context), record (for record-session), packages (package info only), phase (workflow step extraction)",
+        help=t("context.arg_mode"),
     )
     parser.add_argument(
         "--step",
-        help="Step id for --mode phase, e.g. 1.1, 2.2. Omit to get the Phase Index.",
+        help=t("context.arg_step"),
     )
     parser.add_argument(
         "--platform",
-        help="Platform name for --mode phase, e.g. cursor, claude-code. Filters platform-tagged blocks.",
+        help=t("context.arg_platform"),
+    )
+    parser.add_argument(
+        "--file",
+        help=t("context.arg_file"),
     )
 
     args = parser.parse_args()
@@ -86,15 +94,41 @@ def main() -> None:
         content = get_step(args.step) if args.step else get_phase_index()
         if not content.strip():
             if args.step:
-                parser.exit(2, f"Step not found: {args.step}\n")
+                parser.exit(2, t("context.step_not_found", step=args.step) + "\n")
             else:
-                parser.exit(2, "Phase Index section not found in workflow.md\n")
+                parser.exit(2, t("context.phase_index_not_found") + "\n")
         if args.platform:
             effective = resolve_effective_platform(
                 args.platform, read_trellis_config()
             )
             content = filter_platform(content, effective)
         print(content, end="")
+    elif args.mode == "spec":
+        if not args.file:
+            parser.error(t("context.file_required_with_spec"))
+        matches = match_specs_for_file(get_repo_root(), args.file)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "file": args.file,
+                        "matches": [
+                            {
+                                "path": match.rel_path,
+                                "description": match.description,
+                            }
+                            for match in matches
+                        ],
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+        elif matches:
+            for match in matches:
+                print(f"{match.rel_path} — {match.description or '(no description)'}")
+        else:
+            print(t("context.no_matching_specs", file=args.file))
     else:
         if args.json:
             output_json()

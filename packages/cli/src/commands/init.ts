@@ -66,6 +66,12 @@ import {
 import { setupProxy, maskProxyUrl } from "../utils/proxy.js";
 import { toPosix } from "../utils/posix.js";
 import { updateHashes } from "../utils/template-hash.js";
+import {
+  resolveLanguage,
+  validateLanguage,
+  DEFAULT_LANGUAGE,
+  type SupportedLanguage,
+} from "../utils/i18n.js";
 
 const MIN_PYTHON_MAJOR = 3;
 const MIN_PYTHON_MINOR = 9;
@@ -321,6 +327,7 @@ function writeTaskSkeleton(
   taskName: string,
   taskJson: TaskJson,
   prdContent: string,
+  extraArtifacts: Record<string, string> = {},
 ): boolean {
   const taskDir = path.join(cwd, PATHS.TASKS, taskName);
   if (fs.existsSync(taskDir)) return true; // idempotent
@@ -333,6 +340,9 @@ function writeTaskSkeleton(
       "utf-8",
     );
     fs.writeFileSync(path.join(taskDir, FILE_NAMES.PRD), prdContent, "utf-8");
+    for (const [name, content] of Object.entries(extraArtifacts)) {
+      fs.writeFileSync(path.join(taskDir, name), content, "utf-8");
+    }
     return true;
   } catch {
     return false;
@@ -384,7 +394,7 @@ function getBootstrapRelatedFiles(
   return [".trellis/spec/backend/", ".trellis/spec/frontend/"];
 }
 
-function getBootstrapPrdContent(
+function getBootstrapImplementContent(
   projectType: ProjectType,
   pythonCmd: string,
   packages?: DetectedPackage[],
@@ -568,6 +578,45 @@ etc.) I can pull from, or should I scan the codebase from scratch?"
   return content;
 }
 
+function getBootstrapPrdContent(
+  projectType: ProjectType,
+  language: SupportedLanguage,
+): string {
+  if (language === "zh")
+    return `# 项目开发指南初始化
+
+## 目标
+
+1. 为此项目建立团队成员和 AI 工具都能依赖的开发指南。
+
+## 需求
+
+- 收集此 ${projectType} 代码库的实际团队约定。
+- 以现有项目实践为基础，而不是记录脱离现实的规则。
+
+## 用户可见结果
+
+- [ ] 贡献者能在 \`.trellis/spec/\` 下找到完成的指南。
+- [ ] 后续任务会在实现前加载这些指南。
+`;
+  return `# Bootstrap project guidelines
+
+## Goal
+
+1. Give this project a set of development guidelines that its people and AI tools can rely on.
+
+## Requirements
+
+- Capture the team's actual conventions for the ${projectType} codebase.
+- Keep guidance based on existing project practice rather than aspirational rules.
+
+## User-visible Outcomes
+
+- [ ] Contributors can find completed guidelines under \`.trellis/spec/\`.
+- [ ] Future tasks load those guidelines before implementation.
+`;
+}
+
 function getBootstrapTaskJson(
   developer: string,
   projectType: ProjectType,
@@ -604,11 +653,19 @@ function createBootstrapTask(
   developer: string,
   pythonCmd: string,
   projectType: ProjectType,
+  language: SupportedLanguage,
   packages?: DetectedPackage[],
 ): boolean {
   const taskJson = getBootstrapTaskJson(developer, projectType, packages);
-  const prdContent = getBootstrapPrdContent(projectType, pythonCmd, packages);
-  return writeTaskSkeleton(cwd, BOOTSTRAP_TASK_NAME, taskJson, prdContent);
+  const prdContent = getBootstrapPrdContent(projectType, language);
+  const implementContent = getBootstrapImplementContent(
+    projectType,
+    pythonCmd,
+    packages,
+  );
+  return writeTaskSkeleton(cwd, BOOTSTRAP_TASK_NAME, taskJson, prdContent, {
+    "implement.md": implementContent,
+  });
 }
 
 // =============================================================================
@@ -643,7 +700,10 @@ function getJoinerTaskJson(developer: string, taskName: string): TaskJson {
  * PRD content for joiner onboarding. Kept concise (~80 lines) — deeper
  * guidance lives in skills and docs.
  */
-function getJoinerPrdContent(developer: string, pythonCmd: string): string {
+function getJoinerImplementContent(
+  developer: string,
+  pythonCmd: string,
+): string {
   const slug = slugifyDeveloperName(developer);
   return `# Joiner Onboarding Task
 
@@ -752,6 +812,45 @@ hood, summarize the team's spec, or jump to what you're already curious about
 `;
 }
 
+function getJoinerPrdContent(
+  developer: string,
+  language: SupportedLanguage,
+): string {
+  if (language === "zh")
+    return `# 新成员引导
+
+## 目标
+
+1. 帮助 ${developer} 理解此 Trellis 项目并能自信地开始已分配的工作。
+
+## 需求
+
+- 说明项目工作流、约定以及已分配工作的所在位置。
+- 让开发者选择每个主题需要了解的深度。
+
+## 用户可见结果
+
+- [ ] ${developer} 能找到项目工作流和开发指南。
+- [ ] ${developer} 能看到分配给自己的任务，并知道如何继续处理。
+`;
+  return `# Joiner onboarding
+
+## Goal
+
+1. Help ${developer} understand this Trellis project and confidently begin assigned work.
+
+## Requirements
+
+- Explain the project workflow, conventions, and where assigned work is listed.
+- Let the developer choose how deeply to explore each topic.
+
+## User-visible Outcomes
+
+- [ ] ${developer} can locate the project workflow and development guidelines.
+- [ ] ${developer} can see tasks assigned to them and knows how to resume one.
+`;
+}
+
 /**
  * Create joiner onboarding task for a new developer on an existing Trellis
  * project. Task name is slugified to be filesystem-safe for arbitrary
@@ -761,12 +860,16 @@ function createJoinerOnboardingTask(
   cwd: string,
   developer: string,
   pythonCmd: string,
+  language: SupportedLanguage,
 ): boolean {
   const slug = slugifyDeveloperName(developer);
   const taskName = `00-join-${slug}`;
   const taskJson = getJoinerTaskJson(developer, taskName);
-  const prdContent = getJoinerPrdContent(developer, pythonCmd);
-  return writeTaskSkeleton(cwd, taskName, taskJson, prdContent);
+  const prdContent = getJoinerPrdContent(developer, language);
+  const implementContent = getJoinerImplementContent(developer, pythonCmd);
+  return writeTaskSkeleton(cwd, taskName, taskJson, prdContent, {
+    "implement.md": implementContent,
+  });
 }
 
 /**
@@ -778,6 +881,7 @@ async function handleReinit(
   options: InitOptions,
   developerName: string | undefined,
   pythonCmd: string,
+  language: SupportedLanguage,
 ): Promise<boolean> {
   const TOOLS = getInitToolChoices();
   const configuredPlatforms = getConfiguredPlatforms(cwd);
@@ -889,6 +993,7 @@ async function handleReinit(
             );
             await configurePlatform(platformId, cwd, {
               withStatusline: options.withStatusline,
+              language,
             });
             if (platformId === "claude-code" && options.withStatusline) {
               console.log(
@@ -957,7 +1062,7 @@ async function handleReinit(
     // Runs outside the init_developer try/catch so failures surface as warnings.
     if (!hadDeveloperFileBefore) {
       try {
-        if (!createJoinerOnboardingTask(cwd, devName, pythonCmd)) {
+        if (!createJoinerOnboardingTask(cwd, devName, pythonCmd, language)) {
           console.warn(
             chalk.yellow("⚠ Failed to create joiner onboarding task"),
           );
@@ -1039,6 +1144,12 @@ interface InitOptions {
   withStatusline?: boolean;
   workflow?: string;
   workflowSource?: string;
+  /**
+   * Source-template language code (i18n). One-shot override that does not
+   * persist to `.trellis/config.yaml`. Resolution priority is
+   * flag > `TRELLIS_LANGUAGE` env > `config.yaml` > `"en"`.
+   */
+  language?: string;
 }
 
 // Compile-time check: every CliFlag must be a key of InitOptions.
@@ -1119,6 +1230,26 @@ export async function init(options: InitOptions): Promise<void> {
 
   const cwd = process.cwd();
   const isFirstInit = !fs.existsSync(path.join(cwd, DIR_NAMES.WORKFLOW));
+
+  // Resolve i18n language (CLI flag > env > config.yaml > "en"). When the
+  // user passes `--language zh`, propagate via env so `resolveLanguage(cwd)`
+  // and Python scripts (via TRELLIS_LANGUAGE) agree throughout this run.
+  // An explicitly supplied invalid flag is still the highest-priority source:
+  // warn once and select English immediately instead of consulting env/config.
+  if (options.language !== undefined) {
+    const validated = validateLanguage(options.language);
+    if (!validated) {
+      console.warn(
+        chalk.yellow(
+          `⚠ Invalid --language value: ${JSON.stringify(options.language)}; falling back to ${DEFAULT_LANGUAGE}.`,
+        ),
+      );
+      process.env.TRELLIS_LANGUAGE = DEFAULT_LANGUAGE;
+    } else {
+      process.env.TRELLIS_LANGUAGE = validated;
+    }
+  }
+  const language = resolveLanguage(cwd);
   // Captured here (before createWorkflowStructure + init_developer run) so
   // the three-branch dispatch at the bottom can tell "fresh clone joiner"
   // (.trellis/ exists, .developer missing) apart from "creator first init".
@@ -1205,6 +1336,7 @@ export async function init(options: InitOptions): Promise<void> {
       options,
       developerName,
       pythonCmd,
+      language,
     );
     if (reinitDone) return;
     // reinitDone === false means user chose "full re-initialize" → fall through
@@ -1920,6 +2052,7 @@ export async function init(options: InitOptions): Promise<void> {
       packages: monorepoPackages,
       remoteSpecPackages,
       workflowMdOverride,
+      language,
     });
 
     // Write monorepo packages to config.yaml (non-destructive patch)
@@ -1941,6 +2074,7 @@ export async function init(options: InitOptions): Promise<void> {
         );
         await configurePlatform(platformId, cwd, {
           withStatusline: options.withStatusline,
+          language,
         });
         if (platformId === "claude-code" && options.withStatusline) {
           console.log(
@@ -1968,8 +2102,13 @@ export async function init(options: InitOptions): Promise<void> {
     writeSpecRegistryConfig(cwd, registrySpecConfigToPersist);
   }
 
-  // Initialize template hashes for modification tracking
-  const hashedCount = initializeHashes(cwd, { trackedPaths: writtenPaths });
+  // Initialize template hashes for modification tracking. On a full re-init,
+  // byte-identical owned files are intentionally absent from `writtenPaths`;
+  // merge preserves their existing ownership hashes.
+  const hashedCount = initializeHashes(cwd, {
+    trackedPaths: writtenPaths,
+    merge: !isFirstInit,
+  });
   if (useRemoteTemplate) {
     const specFilesToHash = new Map<string, string>();
     for (const relativePath of collectSpecPaths(cwd)) {
@@ -2031,11 +2170,14 @@ export async function init(options: InitOptions): Promise<void> {
         developerName,
         pythonCmd,
         projectType,
+        language,
         monorepoPackages,
       );
     } else if (!hadDeveloperFileAtStart) {
       try {
-        if (!createJoinerOnboardingTask(cwd, developerName, pythonCmd)) {
+        if (
+          !createJoinerOnboardingTask(cwd, developerName, pythonCmd, language)
+        ) {
           console.warn(
             chalk.yellow("⚠ Failed to create joiner onboarding task"),
           );

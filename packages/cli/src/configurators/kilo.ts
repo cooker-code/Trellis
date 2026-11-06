@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { collectBothTemplates } from "./shared.js";
 
 /**
@@ -6,10 +7,13 @@ import { collectBothTemplates } from "./shared.js";
  * - workflows/ — start + finish-work as slash commands
  * - skills/trellis-{name}/SKILL.md — auto-triggered skills from `common/skills/`
  */
-export function collectKiloTemplates(): Map<string, string> {
+export function collectKiloTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   return collectBothTemplates(
     AI_TOOLS.kilo.templateContext,
     (n) => `.kilocode/workflows/${n}.md`,
     ".kilocode/skills",
+    language,
   );
 }

@@ -1,7 +1,9 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getOpenCodeTemplatePath } from "../templates/extract.js";
+import { getSharedHookScriptsForPlatform } from "../templates/shared-hooks/index.js";
 import { toPosix } from "../utils/posix.js";
 import {
   collectSkillTemplates,
@@ -43,7 +45,9 @@ function shouldExclude(filename: string): boolean {
  * always agree on the exact file set. `commands/` is handled separately (sourced
  * from common template context, not from this directory tree).
  */
-function walkOpenCodeTemplateDir(): Map<string, string> {
+function walkOpenCodeTemplateDir(
+  language: SupportedLanguage,
+): Map<string, string> {
   const files = new Map<string, string>();
   const sourcePath = getOpenCodeTemplatePath();
 
@@ -51,8 +55,12 @@ function walkOpenCodeTemplateDir(): Map<string, string> {
     const absDir = path.join(sourcePath, relDir);
     for (const entry of readdirSync(absDir)) {
       if (shouldExclude(entry)) continue;
+      if (entry.endsWith(".zh.md") && language !== "zh") continue;
       const absEntry = path.join(absDir, entry);
-      const relEntry = relDir ? path.join(relDir, entry) : entry;
+      const logicalEntry = entry.endsWith(".zh.md")
+        ? entry.replace(/\.zh\.md$/, ".md")
+        : entry;
+      const relEntry = relDir ? path.join(relDir, logicalEntry) : logicalEntry;
       const stat = statSync(absEntry);
       if (stat.isDirectory()) {
         // Skip commands/ — that's sourced from common/ templates, not the
@@ -78,16 +86,24 @@ function walkOpenCodeTemplateDir(): Map<string, string> {
 /**
  * The opencode file set — written at init and diffed by `trellis update`.
  */
-export function collectOpenCodeTemplates(): Map<string, string> {
-  const files = walkOpenCodeTemplateDir();
+export function collectOpenCodeTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
+  const files = walkOpenCodeTemplateDir(language);
+  for (const hook of getSharedHookScriptsForPlatform("opencode")) {
+    files.set(
+      `.opencode/hooks/${hook.name}`,
+      replacePythonCommandLiterals(hook.content),
+    );
+  }
   const ctx = AI_TOOLS.opencode.templateContext;
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.opencode/commands/trellis/${cmd.name}.md`, cmd.content);
   }
   for (const [filePath, content] of collectSkillTemplates(
     ".opencode/skills",
-    resolveSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }

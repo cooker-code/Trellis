@@ -18,6 +18,7 @@ import {
   type AITool,
   type CliFlag,
 } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { loadHashes } from "../utils/template-hash.js";
 
 // Platform file sets — each `collect*Templates` is the single description of
@@ -60,7 +61,7 @@ interface PlatformFunctions {
   /** Configure platform during init (copy templates to project) */
   configure: (cwd: string, options?: PlatformConfigureOptions) => Promise<void>;
   /** Collect template files for update tracking. Undefined = platform skipped during update. */
-  collectTemplates?: () => Map<string, string>;
+  collectTemplates?: (language: SupportedLanguage) => Map<string, string>;
 }
 
 /**
@@ -74,10 +75,14 @@ interface PlatformFunctions {
  * behavior inline in their own configurator.
  */
 function fromTemplates(
-  collectTemplates: () => Map<string, string>,
+  collectTemplates: (language: SupportedLanguage) => Map<string, string>,
 ): PlatformFunctions {
   return {
-    configure: (cwd) => writeTemplateMap(cwd, collectTemplates()),
+    configure: (cwd, options) =>
+      writeTemplateMap(
+        cwd,
+        collectTemplates(options?.language ?? DEFAULT_LANGUAGE),
+      ),
     collectTemplates,
   };
 }
@@ -210,9 +215,11 @@ export function getPlatformManagedPaths(platformId: AITool): string[] {
 export function configurePlatform(
   platformId: AITool,
   cwd: string,
-  options?: PlatformConfigureOptions,
+  options?: PlatformConfigureOptions | SupportedLanguage,
 ): Promise<void> {
-  return PLATFORM_FUNCTIONS[platformId].configure(cwd, options);
+  const normalizedOptions =
+    typeof options === "string" ? { language: options } : options;
+  return PLATFORM_FUNCTIONS[platformId].configure(cwd, normalizedOptions);
 }
 
 /**
@@ -221,8 +228,9 @@ export function configurePlatform(
  */
 export function collectPlatformTemplates(
   platformId: AITool,
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
 ): Map<string, string> | undefined {
-  const map = PLATFORM_FUNCTIONS[platformId].collectTemplates?.();
+  const map = PLATFORM_FUNCTIONS[platformId].collectTemplates?.(language);
   return map ? renderTemplateMap(map) : map;
 }
 

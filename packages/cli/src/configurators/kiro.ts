@@ -1,4 +1,5 @@
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   resolvePlaceholders,
   resolveAllAsSkills,
@@ -17,17 +18,19 @@ import { getAllAgents, getIdeHooks } from "../templates/kiro/index.js";
  * - hooks/*.py — shared hook scripts (referenced by agent JSON / .kiro.hook)
  * - hooks/*.kiro.hook — IDE hook definitions (promptSubmit → inject-workflow-state)
  */
-export function collectKiroTemplates(): Map<string, string> {
+export function collectKiroTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const files = new Map<string, string>();
   const ctx = AI_TOOLS.kiro.templateContext;
   for (const [filePath, content] of collectSkillTemplates(
     ".kiro/skills",
-    resolveAllAsSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveAllAsSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
-  for (const agent of getAllAgents()) {
+  for (const agent of getAllAgents(language)) {
     files.set(
       `.kiro/agents/${agent.name}.json`,
       resolvePlaceholders(agent.content),

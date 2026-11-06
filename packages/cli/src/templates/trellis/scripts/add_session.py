@@ -52,6 +52,7 @@ import re
 import sys
 from datetime import datetime
 from pathlib import Path
+from common.i18n import set_locale, t
 
 from common.paths import (
     DIR_TASKS,
@@ -1455,8 +1456,9 @@ def add_session(
 
 def main() -> int:
     """CLI entry point."""
+    set_locale()
     parser = argparse.ArgumentParser(
-        description="Add a new session to journal file and update index.md"
+        description=t("add_session.arg_description")
     )
     parser.add_argument("--title", required=True, help="Session title")
     parser.add_argument(
