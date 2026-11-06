@@ -24,6 +24,7 @@ trellis channel wait impl-task --as dispatcher --from codex-impl --kind done --t
 - `--cwd <path>`：worker 的工作目录，同时也是 `--file` / `--jsonl` 的路径限制根目录。
 - `--model <id>`：覆盖模型。
 - `--resume <id>`：恢复已有的 claude session 或 codex thread。
+- `--sandbox <read-only|workspace-write|danger-full-access>`：仅 Codex；控制其 `thread/start` 沙箱。`read-only` 用于只读审查，`workspace-write` 为默认写工作区模式，`danger-full-access` 不受沙箱限制；对 Claude 不适用。
 - `--timeout <duration>`：在 `30s` / `2m` / `1h` 后自动 kill。
 - `--warn-before <duration>`：`supervisor_warning` 的提前告警时间，默认 `5m`；`0ms` 禁用。
 - `--file <path>`：可重复、支持 glob；将文件内容注入 system prompt。
@@ -108,7 +109,7 @@ trellis channel wait cr-feature --as main \
 
 ## 软中断：`interrupt`
 
-`channel interrupt` 用于协作式重定向：它会追加一个 `interrupt` 事件（reason 为 `"user"`），并在 adapter 支持时向 provider 发出中断当前 turn、替换执行指令的请求。适用于 worker 应立即放下当前 turn 按新输入行动、但不应丢失 session 的情况。
+`channel interrupt` 用于协作式重定向：它先追加 `interrupt_requested` 事件（reason 为 `"user"`），并在 adapter 支持且目标 worker 非终态时向 provider 请求中断当前 turn、替换执行指令；实际尝试后会追加 `interrupted` 事件。适用于 worker 应立即放下当前 turn 按新输入行动、但不应丢失 session 的情况。
 
 ```bash
 echo "Stop refactoring the parser — switch to fixing the failing test in src/foo.ts" \
@@ -122,14 +123,14 @@ echo "Stop refactoring the parser — switch to fixing the failing test in src/f
 - `--scope <project|global>`：channel 作用域。
 - `--stdin` / `--text-file <path>` / `[text]`：替换指令正文。
 
-追加事件的 `kind` 为 `"interrupt"`。下游 `wait` / `messages` 过滤器可通过 `--kind interrupt` 订阅重定向，例如记录改派，或在协调者纠正后再放行其他 worker。
+中断请求追加 `interrupt_requested`；若 CLI 实际尝试了中断，还会追加 `interrupted`。下游可分别用 `wait --kind interrupt_requested,interrupted` 或 `messages --kind interrupted` 观察改派事件。
 
-对可以等到 worker 下一轮再处理的低优先级提示，应改发普通带 tag 的消息：
+对可以等到 worker 下一轮再处理的低优先级提示，应改发普通消息：
 
 ```bash
 echo "Check this when you reach the next turn." \
   | trellis channel send impl-task --as dispatcher --to codex-impl \
-      --stdin --tag question
+      --stdin
 ```
 
 ## 硬中断：`kill` + `--resume`
@@ -198,7 +199,7 @@ OOM guard 防止孤儿或空闲 worker 不断累积并耗尽宿主资源。它�
 - `wait <channel>`：阻塞到匹配事件到达。
   - `--as <agent>` **（必填）**：过滤上下文中的 `self`。
   - `--from <agents>`：CSV 作者。
-  - `--kind <kind[,kind...]>`：CSV，使用 OR 语义；支持 `interrupt`、`done`、`progress` 等。
+  - `--kind <kind[,kind...]>`：CSV，使用 OR 语义；支持 `interrupt_requested`、`interrupted`、`done`、`progress` 等。
   - `--to <target>`：默认自身 Agent，接收广播和明确发给自己的事件。
   - `--include-progress`：progress 事件也会唤醒。
   - `--all`：要求每个 `--from` Agent 都匹配，超时退出 **124**。

@@ -35,7 +35,7 @@ max_journal_lines: 2000
 # Accepts: en (default) / zh
 # Falls back to en when a translated *.zh.* template or Python string is missing.
 #
-# language: en
+language: zh
 
 #-------------------------------------------------------------------------------
 # Session Auto-Commit

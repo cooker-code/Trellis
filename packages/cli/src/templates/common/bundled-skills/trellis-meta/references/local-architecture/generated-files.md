@@ -59,6 +59,11 @@ When modifying a platform directory, also confirm whether `.trellis/workflow.md`
 
 When an AI customizes local Trellis files, it does not need to maintain hashes manually. It is normal for Trellis update to recognize the result as "modified by the user."
 
+Task context manifests (`implement.jsonl` and `check.jsonl`) are not template
+hash records. Readers skip rows without a `file` field, but legacy
+`{"_example": ...}` placeholder rows fail `task.py validate` and must be
+removed rather than preserved as examples.
+
 ## Local Customization Boundaries
 
 Editable by default:

@@ -1,59 +1,59 @@
-# Start Session
+# 开始会话
 
-Initialize a Trellis-managed development session. This platform has no session-start hook, so manually load the equivalent compact context by following these steps.
+初始化由 Trellis 管理的开发会话。此平台没有 session-start hook，因此请按以下步骤手动加载等价的精简上下文。
 
 ---
 
-## Step 1: Current state
-Identity, git status, current task, active tasks, journal location.
+## Step 1：当前状态
+开发者身份、Git 状态、当前 Task、活跃 Task、日志位置。
 
 ```bash
 python3 ./.trellis/scripts/get_context.py
 ```
 
-If this output includes a line beginning `Trellis update available:`, copy the full line verbatim when summarizing session context. Do not shorten operational command hints.
+如果输出中包含以 `Trellis update available:` 开头的行，请在总结会话上下文时逐字复制完整行，不要缩短可执行的命令提示。
 
-## Step 2: Workflow overview
-Compact Phase Index, request triage rules, planning artifact contract, and the step-detail command.
+## Step 2：workflow 概览
+精简的 Phase 索引、请求分流规则、规划产物契约，以及步骤详情命令。
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode phase
 ```
 
-Full guide in `.trellis/workflow.md` (read on demand).
+完整指南位于 `.trellis/workflow.md`（按需读取）。
 
-## Step 3: Guideline indexes
-Discover packages + spec layers, then read each relevant index file.
+## Step 3：规范索引
+发现包和 Spec 层，然后读取每个相关的索引文件。
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode packages
 cat .trellis/spec/guides/index.md
-cat .trellis/spec/<package>/<layer>/index.md   # for each relevant layer
+cat .trellis/spec/<package>/<layer>/index.md   # 对每个相关层执行
 ```
 
-Index files list the specific guideline docs to read when you actually start coding.
+真正开始编码时，索引文件会列出需要读取的具体规范文档。
 
-## Step 4: Decide next action
-From Step 1 you know the current task and status. Check the task directory:
+## Step 4：决定下一步操作
+通过 Step 1，你已经知道当前 Task 和状态。检查 Task 目录：
 
-- **Active task status `planning` + no `prd.md`** → Phase 1.1. Load the `trellis-brainstorm` skill.
-- **Active task status `planning` + `prd.md` exists** → stay in Phase 1. Lightweight tasks can be PRD-only; complex tasks need `design.md` + `implement.md`. Load the relevant Phase 1 step detail before `task.py start`.
-- **Active task status `in_progress`** → Phase 2 step 2.1. Load the step detail:
+- **当前 Task 状态为 `planning` 且没有 `prd.md`** → Phase 1.1。加载 `trellis-brainstorm` Skill。
+- **当前 Task 状态为 `planning` 且存在 `prd.md`** → 留在 Phase 1。轻量 Task 可以只有 PRD；复杂 Task 需要 `design.md` + `implement.md`。运行 `task.py start` 前先加载相关的 Phase 1 步骤详情。
+- **当前 Task 状态为 `in_progress`** → Phase 2 的 Step 2.1。加载步骤详情：
   ```bash
   python3 ./.trellis/scripts/get_context.py --mode phase --step 2.1 --platform opencode
   ```
-- **No active task** → classify first. For simple conversation / small task, ask only whether this turn should create a Trellis task. For complex work, ask whether you may create a Trellis task and enter planning. If the user says no, skip Trellis for this session.
+- **没有当前 Task** → 先分类。对于简单对话或小任务，只询问本轮是否应创建 Trellis Task。对于复杂工作，询问是否可以创建 Trellis Task 并进入规划。若用户拒绝，本会话跳过 Trellis。
 
 ---
 
-## Skill routing (quick reference)
+## Skill 路由（快速参考）
 
-| User intent | Skill |
+| 用户意图 | Skill |
 |---|---|
-| New feature / unclear requirements | `trellis-brainstorm` |
-| About to write code | `trellis-before-dev` |
-| Done coding / quality check | `trellis-check` |
-| Stuck / fixed same bug multiple times | `trellis-break-loop` |
-| Learned something worth capturing | `trellis-update-spec` |
+| 新功能 / 需求不清晰 | `trellis-brainstorm` |
+| 即将编写代码 | `trellis-before-dev` |
+| 编码完成 / 质量检查 | `trellis-check` |
+| 卡住 / 同一缺陷修复多次 | `trellis-break-loop` |
+| 学到了值得沉淀的内容 | `trellis-update-spec` |
 
-Full rules + anti-rationalization table in `.trellis/workflow.md`.
+完整规则和反合理化表位于 `.trellis/workflow.md`。

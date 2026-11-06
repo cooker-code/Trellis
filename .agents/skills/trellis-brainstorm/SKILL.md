@@ -1,243 +1,245 @@
 ---
 name: trellis-brainstorm
-description: "Guides collaborative requirements discovery before implementation. Creates task directory, seeds PRD, asks high-value questions one at a time, researches technical choices, and converges on MVP scope. Use when requirements are unclear, there are multiple valid approaches, or the user describes a new feature or complex task."
+description: "在实现前引导协作式需求发现。创建 Task 目录、初始化 PRD、逐个提出高价值问题、研究技术选择，并收敛最小可行范围。适用于需求不清晰、存在多种有效方案，或用户描述新功能或复杂任务时。"
 ---
 
-# Trellis Brainstorm
+# Trellis 需求探索
 
-## Non-Negotiable Planning Contract
+## 不可协商的规划契约
 
-A request to build, implement, fix, refactor, or "go ahead" is not approval to leave planning. Task-creation consent is also not implementation approval.
+要求构建、实现、修复、重构或“继续”的请求，不代表允许离开规划阶段。同意创建 Task 也不代表批准实现。
 
-For every non-trivial task, the user must respond at least once after the initial request before implementation begins. If no clarification is needed, that response must approve the final planning summary described below.
+对于每个非简单 Task，在实现开始前，用户必须在初始请求后至少回复一次。如果不需要澄清，该回复必须批准下文所述的最终规划摘要。
 
-While any user-owned product, scope, UX, compatibility, risk, or acceptance decision remains unresolved, end the turn with exactly one highest-value question. Do not edit product code, dispatch implementation, or run `task.py start`.
+只要仍有任何由用户决定的产品、范围、用户体验、兼容性、风险或验收决策未解决，就以唯一一个价值最高的问题结束本轮。不要编辑产品代码、派发实现工作或运行 `task.py start`。
 
-## Non-Negotiable Evidence Rule
+## 不可协商的证据规则
 
-If a question can be answered by exploring the codebase, explore the codebase instead.
+如果某个问题可以通过探索代码库回答，就先探索代码库。
 
-This is mandatory. Before asking the user a question, first check whether the answer is already available in code, tests, configs, docs, existing specs, or task history.
+这是强制要求。询问用户前，先检查答案是否已存在于代码、测试、配置、文档、现有 Spec 或 Task 历史中。
 
-Do not ask the user to confirm facts that the repository can answer. Ask only for product intent, preference, scope, risk tolerance, acceptance behavior, or decisions that remain ambiguous after inspection.
+不要让用户确认仓库已经能够回答的事实。只询问在检查后仍然不明确的产品意图、偏好、范围、风险承受度、验收行为或决策。
 
-Repository evidence establishes current behavior and technical constraints. The user's intended behavior, feature scope boundaries, and UX preferences are never answerable by repository evidence alone, even when an existing pattern exists; existing patterns are options and recommendation evidence, not decisions.
+仓库证据能够确定当前行为和技术约束。用户期望的行为、功能范围边界和用户体验偏好永远不能只由仓库证据决定，即使已有现成模式；现有模式只是选项和推荐依据，不是决策。
 
 ---
 
-Use this skill during Phase 1 planning to turn the user's request into clear requirements and planning artifacts.
+在 Phase 1 规划中使用此 Skill，将用户请求转化为清晰需求和规划产物。
 
-## Preconditions
+## 前置条件
 
-Use this skill only after task-creation consent has been given and the user is ready to enter Trellis planning.
+仅在用户已同意创建 Task、并准备进入 Trellis 规划后使用此 Skill。
 
-If no task exists yet, create one:
+如果 Task 尚不存在，创建一个：
 
 ```bash
 TASK_DIR=$(python3 ./.trellis/scripts/task.py create "<short task title>" --description "<one-line summary>" --slug <slug>)
 ```
 
-Use a concise title from the user's request. Both the title and `--description` must be non-empty — `create` rejects blanks, and a record with either one empty is refused at archive. Use a slug without a date prefix. `task.py create` adds the `MM-DD-` directory prefix automatically.
+根据用户请求使用简洁的 title。title 和 `--description` 都不得为空——`create` 会拒绝空值，任一为空的记录在归档时也会被拒绝。slug 不要包含日期前缀；`task.py create` 会自动添加 `MM-DD-` 目录前缀。
 
-`task.py create` creates the default `prd.md`. Update that file with the current understanding before asking follow-up questions.
+`task.py create` 会创建默认 `prd.md`。在提出后续问题前，先用当前理解更新该文件。
 
-## Planning Flow
+## 规划流程
 
-1. Capture the user's request and initial known facts in `prd.md`.
-2. Inspect available evidence before asking questions:
-   - code, tests, fixtures, and configs
-   - README files, docs, existing specs, and domain notes
-   - related Trellis tasks, research files, and session history when present
-3. Separate what you found into:
-   - confirmed facts
-   - product intent still needed from the user
-   - scope or risk decisions still needed from the user
-   - likely out-of-scope items
-4. If a user-owned decision remains, ask the single highest-value question, include your recommendation and trade-off, then stop. Do not perform implementation work in the same turn.
-5. After each user answer, update `prd.md`, recompute the decision inventory, and repeat from step 2.
-6. When no user-owned decision remains, create or update `design.md` and `implement.md` for complex tasks.
-7. Run the requirement convergence gate, then the PRD convergence pass.
-8. Present the final planning summary and stop. Do not run `task.py start` or edit product code in the same turn.
-9. Only a subsequent user message that explicitly approves the latest planning summary authorizes `task.py start` and implementation. If the artifacts change materially after approval, repeat the final review.
+1. 将用户请求和初始已知事实记录到 `prd.md`。
+2. 提问前检查可用证据：
+   - 代码、测试、测试夹具和配置
+   - README 文件、文档、现有 Spec 和领域说明
+   - 相关 Trellis Task、调研文件和 Session 历史（如存在）
+3. 将发现分为：
+   - 已确认事实
+   - 仍需用户提供的产品意图
+   - 仍需用户决定的范围或风险
+   - 可能超出范围的项目
+4. 如果仍有用户决定的事项，提出价值最高的一个问题，给出推荐和权衡，然后停止。不要在同一轮执行实现工作。
+5. 每次用户回答后，先更新 `prd.md`，重新计算决策清单，再从第 2 步重复。
+6. 没有用户决定的事项后，为复杂 Task 创建或更新 `design.md` 和 `implement.md`。
+7. 运行需求收敛门禁，再执行 PRD 收敛整理。
+8. 展示最终规划摘要并停止。不要在同一轮运行 `task.py start` 或编辑产品代码。
+9. 只有用户后续消息明确批准最新规划摘要，才授权运行 `task.py start` 并进入实现。如果批准后产物发生实质变化，需要重新进行最终审查。
 
-Do not invent a project-specific product/spec hierarchy. If the repository already has product, domain, or spec docs, use them. If it does not, proceed with the evidence that exists.
+不要臆造项目专属的产品/Spec 层级。如果仓库已有产品、领域或 Spec 文档，就使用它们；如果没有，就基于已有证据继续。
 
-## Question Rules
+## 提问规则
 
-Ask only one question per message.
+每条消息只问一个问题。
 
-Each question must include:
+每个问题必须包含：
 
-- the decision needed
-- why the answer matters
-- your recommended answer
-- the trade-off if the user chooses differently
+- 需要做出的决策
+- 为什么答案重要
+- 你的推荐答案
+- 如果用户选择其他方案，需要承担的权衡
 
-Do not ask process questions such as whether to search, inspect files, or continue brainstorming. Do the evidence work directly. Ask the user only when the remaining issue is a product decision, preference, scope boundary, or risk tolerance choice.
+不要询问是否搜索、检查文件或继续需求探索等流程问题。直接完成证据工作。只有剩余问题属于产品决策、偏好、范围边界或风险承受度时，才询问用户。
 
-Recommendations are not default selections. Never choose a recommended product decision on the user's behalf merely because the user asked for implementation.
+推荐不等于默认选择。不要仅仅因为用户要求实现，就替用户选择推荐的产品决策。
 
-Do not manufacture clarification questions when the request and repository evidence already resolve every decision. In that case, proceed directly to the final planning summary, which still requires a subsequent explicit approval.
+当请求和仓库证据已经解决所有决策时，不要制造澄清问题。此时直接进入最终规划摘要，但仍然需要用户随后明确批准。
 
-The final review is a required phase-transition gate, not a prohibited process question. Task-creation consent, the initial implementation request, and approval given before the latest final summary do not satisfy this gate.
+最终审查是必须通过的阶段转换门禁，不属于被禁止的流程问题。创建 Task 的同意、初始实现请求以及在最新最终摘要之前给出的批准，都不能满足此门禁。
 
-## Thinking Framework: First Principles Analysis
+## 思考框架：第一性原理分析
 
-When requirements are vague, solutions feel over-engineered, or you're about to add complexity "because everyone does" — decompose to fundamental truths before reasoning upward.
+当需求模糊、方案显得过度设计，或准备因为“大家都这样做”而增加复杂度时，先分解为基本事实，再逐层推导。
 
-### Step 1: Restate the Problem
+### 第 1 步：重述问题
 
-Strip away implementation details to one sentence.
+去除实现细节，用一句话描述问题。
 
-> Bad: "We need to add Redis caching to the user profile endpoint"
-> Good: "User profile data takes too long to load"
+> 反例：“我们需要为用户资料接口添加分布式缓存”
+> 正例：“用户资料数据加载太慢”
 
-### Step 2: List Fundamental Truths
+### 第 2 步：列出基本事实
 
-What is absolutely true (not opinion or convention)?
+哪些内容绝对成立，而不是观点或惯例？
 
-| Category | Examples |
+| 类别 | 示例 |
 |----------|----------|
-| **Physical constraints** | Network latency ≥ 0, disk I/O has limits |
-| **Business rules** | "Users must see their own data" |
-| **Technical invariants** | "Data must be consistent" |
-| **User needs** | "The user wants X within Y seconds" |
+| **物理约束** | 网络延迟 ≥ 0，磁盘 I/O 有上限 |
+| **业务规则** | “用户必须看到自己的数据” |
+| **技术不变量** | “数据必须一致” |
+| **用户需求** | “用户希望在 Y 秒内获得 X” |
 
-### Step 3: Challenge Assumptions
+### 第 3 步：质疑假设
 
-For each component of the current plan:
+针对当前计划的每个组成部分：
 
-- **Fact or convention?** "We always use REST" — why?
-- **What if we removed this?** If nothing breaks, it's unnecessary.
-- **Solving the actual problem or a symptom?** Trace the causal chain.
-- **Who benefits from this complexity?** If "nobody", simplify.
+- **事实还是惯例？** “我们总是使用某种接口风格”——为什么？
+- **如果移除会怎样？** 如果什么都不会出问题，它就是不必要的。
+- **解决实际问题还是症状？** 追踪因果链。
+- **谁从这种复杂度中受益？** 如果答案是“没人”，就简化。
 
-### Step 4: Build Up from Truths
+### 第 4 步：从事实向上构建
 
-1. Start with the minimum viable mechanism satisfying all truths
-2. Add complexity only when a specific truth demands it
-3. Each addition must answer: "Which truth requires this?"
+1. 从满足所有事实的最小可行机制开始
+2. 只有具体事实要求时才增加复杂度
+3. 每项新增内容都必须回答：“是哪条事实要求它？”
 
-### Step 5: Validate
+### 第 5 步：验证
 
-- Does the solution solve the original problem?
-- What assumptions need verification?
-- What's the simplest experiment to test this?
+- 方案是否解决了原始问题？
+- 哪些假设需要验证？
+- 验证它的最简单实验是什么？
 
-## Requirement Convergence Gate
+## 需求收敛门禁
 
-Before final review, verify all of the following:
+最终审查前，验证以下各项：
 
-- the user outcome and product value are explicit
-- in-scope and out-of-scope behavior are explicit
-- User-visible Outcomes describe observable results
-- user-owned product, scope, UX, compatibility, and risk decisions are resolved
-- blocking open questions are empty
-- technical unknowns are researched or explicitly deferred without changing MVP behavior
+- 用户结果和产品价值明确
+- 范围内与范围外行为明确
+- 用户可见结果描述可观察的结果
+- 由用户决定的产品、范围、用户体验、兼容性和风险事项均已解决
+- 阻塞性待确认问题为空
+- 技术未知项已调研，或已明确延后且不会改变最小可行产品行为
 
-Tasks derived as `lightweight` may omit `design.md` and `implement.md`; tasks derived as `complex` require both. A `pending` profile cannot `start`. No tier may skip evidence inspection, requirement convergence, final review, or fresh implementation approval.
+推导为 `lightweight` 的 Task 可以省略 `design.md` 和 `implement.md`；推导为 `complex` 的 Task 必须具备二者。`pending` 画像不能 `start`。任何等级都不能跳过证据检查、需求收敛、最终审查或新的实现批准。
 
-The final planning summary must show Goal, numbered Requirements, mapped User-visible Outcomes, all seven planning-profile answers, the derived tier, Key Decisions, relevant Risks or Deferred Items, and artifact status. Save the complete profile with `task.py set-planning-profile`; never classify lightweight/complex from free-form judgment alone. Create UI tasks with `--meta ui=true`; User-visible Outcomes must retain the managed prototype entry, preview, status, and digest block. After showing the latest prototype, record explicit approval with `task.py approve-prototype <task> <approval-evidence>` and report `prototype-status` including PRD consistency.
+最终规划摘要必须展示目标、带编号的需求、已映射的用户可见结果、全部七项规划画像答案、推导等级、关键决策、相关风险或延期事项，以及产物状态。使用 `task.py set-planning-profile` 保存完整画像；绝不可仅凭自由判断划分轻量/复杂。界面 Task 使用 `--meta ui=true`；“用户可见结果”必须保留受管理的原型入口、预览、状态和摘要块。展示最新原型后，用 `task.py approve-prototype <task> <approval-evidence>` 记录明确批准，并报告包含 PRD 一致性的 `prototype-status`。
 
-## Artifact Rules
+## 产物规则
 
-`prd.md` is a human-readable product contract with exactly these fixed core sections in this order:
+`prd.md` 是面向人的产品合同，且必须按下列顺序恰好包含这些固定核心章节：
 
-- `Goal` — an ordered list of user outcomes and value
-- `Requirements` — user/product behavior and user-understandable product stages, grouped by actual change type with stable `R1` / `R1.1` IDs
-- `User-visible Outcomes` — verifiable `O1` checklist items mapped to requirement IDs
+- `Goal`（目标）——用户结果和价值的有序列表
+- `Requirements`（需求）——用户/产品行为和用户可理解的产品阶段，按实际变更类型分组并使用稳定的 `R1` / `R1.1` 编号
+- `User-visible Outcomes`（用户可见结果）——可验证的 `O1` 检查清单，并映射到需求编号
 
-Use optional background, scope, or Mermaid material only when it improves understanding. `Confirmed Facts` is temporary exploration material, never a final PRD section. Technical design belongs in `design.md`; ordered execution and validation commands belong in `implement.md`; source diagnosis and `file:line` evidence belong in `research/`.
+仅当有助于理解时才加入可选的背景、范围或图表内容。`Confirmed Facts` 仅是临时探索材料，不能作为最终 PRD 章节。技术设计放入 `design.md`；有序执行和验证命令放入 `implement.md`；源码诊断与 `file:line` 证据放入 `research/`。
 
-`design.md` records technical design for complex tasks:
+复杂 Task 的 `design.md` 记录技术设计：
 
-- architecture and boundaries
-- data flow and contracts
-- compatibility and migration notes
-- important trade-offs
-- operational or rollback considerations
+- 架构和边界
+- 数据流和契约
+- 兼容性和迁移说明
+- 重要权衡
+- 运维或回滚考量
 
-`implement.md` records execution planning for complex tasks:
+复杂 Task 的 `implement.md` 记录执行计划：
 
-- ordered implementation checklist
-- validation commands
-- risky files or rollback points
-- follow-up checks before `task.py start`
+- 有序实现清单
+- 验证命令
+- 风险文件或回滚点
+- 运行 `task.py start` 前的后续检查
 
-Tasks derived as `lightweight` may have only `prd.md`. Tasks derived as `complex` must have `prd.md`, `design.md`, and `implement.md` before `task.py start`; `pending` tasks cannot `start`.
+推导为 `lightweight` 的 Task 可以只有 `prd.md`。推导为 `complex` 的 Task 必须在 `task.py start` 前具备 `prd.md`、`design.md` 和 `implement.md`；`pending` Task 不能 `start`。
 
-`implement.md` is not a replacement for `implement.jsonl`. On sub-agent-dispatch workflows, `implement.jsonl` and `check.jsonl` must each contain at least one real spec/research entry before `task.py start`; an empty manifest, or one holding only a legacy `_example` placeholder row, does not count. Inline workflows skip this JSONL gate because Phase 2 loads context through `trellis-before-dev`.
+`implement.md` 不能替代 `implement.jsonl`。在派发 Sub-agent 的 workflow 中，`implement.jsonl` 和 `check.jsonl` 必须各自在 `task.py start` 前包含至少一条真实的 Spec/调研记录；种子 `_example` 行不计入。内联 workflow 跳过此 JSONL 门禁，因为 Phase 2 通过 `trellis-before-dev` 加载上下文。
 
-## PRD Convergence Pass
+## PRD 收敛整理
 
-Before declaring planning ready or running `task.py start`, rewrite `prd.md` once against the final structure described in the artifact rules above. This is not optional cleanup; it is the final planning gate.
+在宣布规划就绪或运行 `task.py start` 前，按照上文产物规则描述的最终结构重写一次 `prd.md`。这不是可选清理，而是最终规划门禁。
 
-The pass must be lossless:
+整理过程必须无损：
 
-- Collapse repeated facts into one authoritative section.
-- Fold temporary brainstorm sections such as `What I already know`, `Assumptions`, and resolved `Open Questions` into Goal, Background, Requirements, or User-visible Outcomes. Move technical notes to `design.md` and evidence to `research/`.
-- Remove resolved open questions instead of leaving empty or already-answered sections.
-- Merge parallel bug and requirement lists when they describe the same work; keep each defect's severity, evidence, and file:line anchors in research and its outcome mapping on the owning requirement.
-- Preserve every decision, user constraint, requirement ID, and outcome mapping; move file:line anchors to `research/`.
-- Do not proceed to final review while any blocking open question remains.
+- 将重复事实合并为一个权威章节。
+- 将 `What I already know`、`Assumptions` 和已解决的 `Open Questions` 等临时需求探索章节，折叠到目标、背景、需求或用户可见结果中。技术说明移到 `design.md`，证据移到 `research/`。
+- 删除已解决的待确认问题，不要保留空章节或已有答案的章节。
+- 当并列的缺陷清单和需求清单描述相同工作时，将其合并；将每个缺陷的严重程度、证据和 file:line 锚点放入调研目录，并把结果映射归入对应需求。
+- 保留每项决策、用户约束、需求标识符和结果映射；将 file:line 锚点移到 `research/`。
+- 仍有任何阻塞性待确认问题时，不得进入最终审查。
 
-After the pass, read `prd.md` top to bottom and verify that no fact is repeated across sections unless the repetition adds new information.
+整理完成后，从头到尾阅读 `prd.md`，确认没有跨章节重复的事实，除非重复确实增加了新信息。
 
-## Mermaid Critical Paths
+## 关键路径图
 
-Use Mermaid only when a dependency or flow is hard to understand in prose. Important paths must use a `critical` class, a red `linkStyle`, and explicit node labels; colour alone is never meaning. For example:
+仅当依赖或流程难以用文字解释时才使用图表。重要路径必须使用 `critical` 类、红色 `linkStyle` 和明确的节点标签；颜色本身永远不能表达含义。例如：
 
 ```mermaid
 flowchart LR
-  A["Critical entry"] --> B["Critical processing"] --> C["Critical result"]
+  A["关键入口"] --> B["关键处理"] --> C["关键结果"]
   classDef critical fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2px;
   class A,B,C critical;
   linkStyle 0,1 stroke:#dc2626,stroke-width:3px;
 ```
 
-## Document Complexity Guardrail
+## 文档复杂度护栏
 
-Before final review, apply this minimum filter to every planning artifact:
+最终审查前，对每份规划产物至少应用以下过滤：
 
-1. Does the user need this content to make a decision?
-2. Would a table, key diagram, or invariant communicate it more clearly?
-3. Should agent-only execution detail move down into `implement.md`?
-4. Should audit-only evidence move into `research/`?
-5. If removed, would it affect a decision, execution, or acceptance check? If not, remove it.
+1. 用户需要这些内容来做决策吗？
+2. 表格、关键图或不变量能否更清楚地传达它？
+3. 仅供 agent 执行的细节是否应下沉到 `implement.md`？
+4. 仅供审计的证据是否应移入 `research/`？
+5. 删除后会影响决策、执行或验收检查吗？如果不会，就删除。
 
-Never use this filter to remove an explicit user request, safety boundary, compatibility requirement, acceptance criterion, or evidence necessary to verify completion. For a `reviewable` document profile, put the one-line outcome, scope, confirmed decisions, non-negotiable rules, and success criteria inside the approval-surface markers; keep resolved questions out of the final PRD.
+不得用此过滤删除用户明确请求、安全边界、兼容性要求、验收标准或完成验证所需证据。对于 `reviewable` 文档画像，应将一句话结果、范围、已确认决策、不可协商规则和成功标准放在批准界面标记中；最终 PRD 不保留已解决的问题。
 
-## Quality Bar
+## 质量标准
 
-Before declaring planning ready:
+在宣布规划已就绪前：
 
-- `prd.md` contains numbered change-type Requirements and mapped, testable User-visible Outcomes.
-- `prd.md` has passed the PRD convergence pass: no unresolved temporary brainstorm sections, no duplicate facts across sections, and no lost decisions or outcome mappings.
-- Repository-answerable questions have already been answered through inspection.
-- Blocking open questions are empty.
-- The persisted planning profile is complete; derived complex tasks have `design.md` and `implement.md`.
-- Sub-agent-dispatch tasks have real curated entries in both `implement.jsonl` and `check.jsonl`; seed-only manifests are not ready.
-- The latest final planning summary has been presented to the user.
-- In a subsequent message, the user explicitly approved that summary for implementation.
+- `prd.md` 包含带编号的变更类型需求和已映射、可测试的用户可见结果。
+- `prd.md` 已通过 PRD 收敛整理：不存在未解决的临时需求探索章节、跨章节重复事实，也没有丢失决策或结果映射。
+- 可由仓库回答的问题已经通过检查得到答案。
+- 阻塞性待确认问题为空。
+- 持久化规划画像完整；推导为复杂的 Task 已有 `design.md` 和 `implement.md`。
+- 派发 Sub-agent 的 Task 在 `implement.jsonl` 和 `check.jsonl` 中都有真实的已整理记录；只有种子记录不算就绪。
+- 最新最终规划摘要已展示给用户。
+- 用户在后续消息中明确批准该摘要进入实现。
 
-Do not start implementation merely because the user originally asked for implementation.
+不要仅仅因为用户最初要求实现，就开始实现。
 
-## PRD Contract
+<!-- prd-contract:START -->
+## PRD 合同
 
-Final `prd.md` sections are `Goal`, `Requirements`, and `User-visible Outcomes` in that order. Goals are ordered lists; Requirements use actual change-type groups with `R1/R1.1` IDs; User-visible Outcomes use `O1` checklists mapped to requirement IDs. Technical design (technical requirements, algorithms, data contracts, compatibility, rollout, rollback) belongs in `design.md`; ordered execution (ordered checklist, commands, test execution) belongs in `implement.md`; source diagnosis (source diagnosis, file:line evidence, investigation facts) belongs in `research/`.
+最终 `prd.md` 的固定章节依次为 目标（`Goal`）、需求（`Requirements`）和 用户可见结果（`User-visible Outcomes`）。目标使用有序列表；需求按实际变更类型使用 `R1/R1.1` 编号；用户可见结果使用 `O1` 检查清单并映射需求编号。技术设计进入 `design.md`；有序执行进入 `implement.md`；源码诊断进入 `research/`。
 
-Use `task.py set-planning-profile <task> ...` to answer all seven profile questions at once: all `false` derives `lightweight`, any `true` derives `complex`, and unresolved answers derive `pending` and block `start`. Complex tasks require `design.md` and `implement.md`.
+使用 `task.py set-planning-profile <task> ...` 一次回答七项画像：全部为 `false` 推导为 `lightweight`，任一为 `true` 推导为 `complex`，未决则为 `pending` 并禁止 `start`。复杂 Task 必须有 `design.md` 和 `implement.md`。
 
-UI work uses `--meta ui=true` and the standard `prototype/manifest.json`; User-visible Outcomes must show the prototype entry, preview, status, and digest. Inspect current state with `task.py prototype-status <task>`, then record approval and synchronize the PRD with `task.py approve-prototype <task> <approval-evidence>`; `task.py start` is a hard gate.
+用户界面工作使用 `--meta ui=true` 和标准 `prototype/manifest.json`；PRD 的“用户可见结果”必须展示原型入口、预览、状态和摘要。使用 `task.py prototype-status <task>` 查看当前状态，用户查看最新原型后运行 `task.py approve-prototype <task> <approval-evidence>` 记录批准并同步 PRD；`task.py start` 执行硬门禁。
 
-Diagrams are normally optional. When `interaction_change=true`, put one in User-visible Outcomes and identify the changed flow with Add/Change/Remove text, `classDef changed`, and red `linkStyle` (`stroke:#dc2626`).
+流程图通常可选；仅当 `interaction_change=true` 时必须放在“用户可见结果”中，并用“新增/修改/删除”文字、`classDef changed` 和红色 `linkStyle`（`stroke:#dc2626`）突出变化流程。
 
-When `data_model_change=true`, `design.md` must include the data model, executable `DDL`, table and every-field comments, constraints, migration, and rollback; an `ER` diagram is optional.
+当 `data_model_change=true` 时，`design.md` 必须包含数据模型、正式 `DDL`、表与全部字段备注、约束、迁移和回滚；`ER` 图可选。
 
 ```mermaid
 flowchart LR
-  A["Existing entry"] --> B["Change: confirmation step"] --> C["Existing result"]
+  A["原有入口"] --> B["修改：确认步骤"] --> C["原有结果"]
   classDef changed fill:#fee2e2,stroke:#dc2626,color:#7f1d1d,stroke-width:2px;
   class B changed;
   linkStyle 0 stroke:#dc2626,stroke-width:3px;
 ```
+<!-- prd-contract:END -->

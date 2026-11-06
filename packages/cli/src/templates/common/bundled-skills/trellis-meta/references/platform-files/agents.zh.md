@@ -18,6 +18,10 @@ Trellis agent 文件定义专门的角色。用户项目中常见的 Trellis age
 
 代理文件不应成为通用聊天 prompts。他们应该定义输入源、编写边界、代码是否可以更改以及如何报告结果。
 
+## Channel runtime agents
+
+`.trellis/agents/{check,implement}.md` 是平台无关的 channel runtime 定义，由 `trellis channel spawn --agent <name>` 加载；它们可编辑，`trellis update` 会补回缺失文件。它们不同于 `.claude/agents/`、`.cursor/agents/` 等逐平台 agent 文件：编辑后者**不会**改变 channel worker 行为。
+
 ## 通用路径
 
 | 平台 | 代理路径 |
@@ -34,12 +38,12 @@ Trellis agent 文件定义专门的角色。用户项目中常见的 Trellis age
 | Pi代理 | `.pi/agents/trellis-*.md` |
 | Reasonix | `.reasonix/skills/trellis-*/SKILL.md`（subagent frontmatter） |
 | ZCode | `.zcode/agents/trellis-*.md` |
-| Kimi Code | `.kimi-code/skills/trellis-*/SKILL.md`（agent prompt 作为 skill，派发给内置 `coder`；research 也使用它的文件编辑工具持久化发现） |
+| Kimi Code | `.kimi-code/agents/trellis-*.md`（自定义子 Agent 定义）；同一 prompts 也位于 `.kimi-code/skills/trellis-*/SKILL.md`，可派发给内置 `coder`（包括需要用文件编辑工具持久化发现的 research） |
 | DeepSeek Harness | `.dsh/skills/trellis-agent-*/SKILL.md`（作为仅供 child 使用的角色 skills；可选 `trellis_wait` 支持可继续的后台结算；没有它时，从一开始以 `run_in_background: false` 派发每个 child） |
 
 GitHub Copilot agent/prompt 支持由 `.github/agents/`、`.github/prompts/` 和 `.github/skills/` 等目录组合提供；检查用户项目中实际生成的文件。
 
-主会话 workflow 平台（例如 Kilo、Antigravity 和 Windsurf）可能没有 Trellis 子 agent 文件。他们通常依靠工作流程/skills 来指导主要会话。
+主会话 workflow 平台（例如 Kilo、Antigravity 和 Devin）可能没有 Trellis 子 agent 文件。他们通常依靠工作流程/skills 来指导主要会话。
 
 ## 两种上下文加载模式
 
@@ -78,6 +82,7 @@ agent 文件指示 agent 在启动后读取：
 2. **指定读取顺序**。代理必须知道从活动的 task 开始，读取 jsonl/spec 上下文，然后读取 `prd.md`、`design.md`（如果存在）和 `implement.md`（如果存在）。
 3. **指定写入边界**。研究通常只写`research/`；实现可以编写代码；检查可以解决问题。
 4. **在多平台项目中保持语义同步**。如果用户同时配置了 Claude、Codex 和 Cursor，请确定对一个平台的 agent 的更改是否也需要应用于其他平台。
+5. **区分 channel 与平台角色**。要改 channel worker 时编辑 `.trellis/agents/<name>.md`，而不是把逐平台 agent 当作其替代品。
 
 ## 不要默认编辑上游模板
 

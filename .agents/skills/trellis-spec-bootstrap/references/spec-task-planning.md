@@ -1,61 +1,51 @@
-# Spec Task Planning
+# 规范任务规划
 
-Use a single agent as the default execution model. The agent may create Trellis tasks for traceability, but the skill should not require a specific platform, CLI, or parallel worker model.
+使用单个 agent 作为默认执行模型。 agent 可以创建 Trellis tasks 以实现可追溯性，但 skill 不应需要特定平台、CLI 或并行工作线程模型。
 
-## Decomposition
+## 分解
 
-Create spec work units around real ownership boundaries:
+围绕实际所有权边界创建 spec 工作单元：
 
-- One package when a package has its own conventions.
-- One layer when the same package has distinct frontend, backend, CLI, worker, or shared-library rules.
-- One cross-cutting guide when a pattern spans packages and is not owned by one layer.
+- 当一个包有自己的约定时，就称为一个包。
+- 当同一包具有不同的前端、后端、CLI、worker 或共享库规则时为一层。
+- 当模式跨越封装并且不属于某一层时，提供一种横切指南。
 
-Avoid artificial decomposition. A small library usually needs one focused spec pass, not several tasks.
+避免人工分解。小型库通常需要一个集中的 spec 通行证，而不是多个 tasks 通行证。
 
-## Task Shape
+## 任务形状
 
-When a Trellis task is useful, write a concise PRD with these sections:
+当 Trellis task 有用时，请编写只含下列固定章节的简洁 PRD。将架构、源码证据、文件清单和执行步骤分别放入 `design.md`、`research/` 或 `implement.md`：
 
 ```markdown
 # Fill <package-or-layer> Trellis Specs
 
 ## Goal
-Write project-specific `.trellis/spec/` guidance for <scope>.
+1. 贡献者能够查找和使用 <scope> 的项目专属 `.trellis/spec/` 指引。
 
-## Scope
-- Spec directory:
-- Source directories to inspect:
-- Tests to inspect:
-- Out of scope:
+## Requirements
+### R1 Preserve
 
-## Architecture Context
-Summarize the concrete findings from repository analysis.
+- **R1.1 Capture project guidance**: capture the project-specific guidance contributors need.
 
-## Files To Create Or Update
-- `.trellis/spec/.../index.md`
-- `.trellis/spec/.../<topic>.md`
+### R2 Boundary
 
-## Rules
-- Adapt the spec file set to the real codebase.
-- Use real source examples with file paths.
-- Remove template-only sections that do not apply.
-- Do not modify product source code unless the task explicitly asks for it.
+- **R2.1 Keep the scope focused**: keep the scope focused on this package or layer.
 
-## Acceptance Criteria
-- [ ] Specs contain concrete examples and anti-patterns from the repository.
-- [ ] No placeholder text remains.
-- [ ] Index files match the final spec files.
-- [ ] Claims are backed by source files, tests, or project docs.
+## User-visible Outcomes
+- [ ] **O1 (R1.1)** Specs contain concrete examples and anti-patterns from the repository.
+- [ ] **O2 (R1.1)** No placeholder text remains.
+- [ ] **O3 (R2.1)** Index files match the final spec files.
+- [ ] **O4 (R1.1, R2.1)** Contributors can find and use the resulting guidance.
 ```
 
-## Optional Helper Agents
+## 可选的辅助代理
 
-If the host supports subagents, helpers can inspect independent packages or run verification. They are optional. The main agent still owns integration and final quality.
+如果主机支持子代理，助手可以检查独立的包或运行验证。它们是可选的。主要的 agent 仍然拥有集成和最终质量。
 
-Helper tasks must have clear ownership:
+Helper tasks 必须具有明确的所有权：
 
-- Read-only research tasks may inspect any source needed for the assigned scope.
-- Write tasks should own disjoint spec directories.
-- Verification tasks should check placeholder removal, broken links, and consistency.
+- 只读研究 tasks 可以检查指定范围所需的任何来源。
+- 写入 tasks 应该拥有不相交的 spec 目录。
+- 验证 tasks 应检查占位符删除、损坏的链接和一致性。
 
-Do not encode helper-agent names, vendor-specific commands, or platform-specific routing in the skill. Put only the required work and acceptance criteria in the task.
+不要在 skill 中对 helper-agent 名称、特定于供应商的 commands 或特定于平台的路由进行编码。仅将所需的工作和验收标准放入 task 中。

@@ -1,728 +1,733 @@
-# Development Workflow
+# 开发工作流
 
 ---
 
-## Core Principles
+## 核心原则
 
-1. **Plan before code** — figure out what to do before you start
-2. **Specs injected, not remembered** — guidelines are injected via hook/skill, not recalled from memory
-3. **Persist everything** — research, decisions, and lessons all go to files; conversations get compacted, files don't
-4. **Incremental development** — one task at a time
-5. **Capture learnings** — after each task, review and write new knowledge back to spec
+1. **先规划，再编码** — 开始之前先弄清楚要做什么
+2. **Spec 靠注入，不靠记忆** — 通过 hook/skill 注入规范，而不是凭记忆回想
+3. **一切持久化** — 研究、决策和经验都写入文件；对话会被压缩，文件不会
+4. **增量开发** — 一次只处理一个 Task
+5. **沉淀经验** — 每个 Task 结束后回顾，并把新知识写回 Spec
 
 ---
 
-## Trellis System
+## Trellis 系统
 
-### Developer Identity
+### 开发者身份
 
-On first use, initialize your identity:
+首次使用时，初始化你的身份：
 
 ```bash
 python3 ./.trellis/scripts/init_developer.py <your-name>
 ```
 
-Creates `.trellis/.developer` (gitignored) + `.trellis/workspace/<your-name>/`.
+该命令会创建 `.trellis/.developer`（gitignored）和 `.trellis/workspace/<your-name>/`。
 
-### Spec System
+### Spec 系统
 
-`.trellis/spec/` holds coding guidelines organized by package and layer.
+`.trellis/spec/` 存放按 package 和 layer 组织的编码规范。
 
-- `.trellis/spec/<package>/<layer>/index.md` — entry point with **Pre-Development Checklist** + **Quality Check**. Actual guidelines live in the `.md` files it points to.
-- `.trellis/spec/guides/index.md` — cross-package thinking guides.
+- `.trellis/spec/<package>/<layer>/index.md` — 入口，包含 **开发前检查清单** 和 **质量检查**。具体规范位于它所指向的 `.md` 文件中。
+- `.trellis/spec/guides/index.md` — 跨 package 的思考指南。
 
 ```bash
-python3 ./.trellis/scripts/get_context.py --mode packages   # list packages / layers
+python3 ./.trellis/scripts/get_context.py --mode packages   # 列出 package / layer
 ```
 
-**When to update spec**: new pattern/convention found · bug-fix prevention to codify · new technical decision.
+**何时更新 Spec**：发现新的模式/约定 · 需要固化 bug 修复的预防措施 · 作出新的技术决策。
 
-### Task System
+### Task 系统
 
-Every task has its own directory under `.trellis/tasks/{MM-DD-name}/` holding `task.json`, `prd.md`, optional `design.md`, optional `implement.md`, optional `research/`, and context manifests (`implement.jsonl`, `check.jsonl`) for sub-agent-capable platforms.
+每个 Task 都有自己的 `.trellis/tasks/{MM-DD-name}/` 目录，其中包含 `task.json`、`prd.md`、可选的 `design.md`、可选的 `implement.md`、可选的 `research/`，以及供支持 sub-agent 的平台使用的 Context manifest（`implement.jsonl`、`check.jsonl`）。
 
 ```bash
-# Task lifecycle
+# Task 生命周期
 python3 ./.trellis/scripts/task.py create "<title>" [--slug <name>] [--parent <dir>]
-python3 ./.trellis/scripts/task.py start <name>          # set active task (session-scoped when available)
-python3 ./.trellis/scripts/task.py current --source      # show active task and source
-python3 ./.trellis/scripts/task.py finish                # clear active task (triggers after_finish hooks)
-python3 ./.trellis/scripts/task.py archive <name>        # move to archive/{year-month}/
+python3 ./.trellis/scripts/task.py start <name>          # 设置 active Task（可用时按 session 隔离）
+python3 ./.trellis/scripts/task.py current --source      # 显示 active Task 及其来源
+python3 ./.trellis/scripts/task.py finish                # 清除 active Task（触发 after_finish hook）
+python3 ./.trellis/scripts/task.py archive <name>        # 移动到 archive/{year-month}/
 python3 ./.trellis/scripts/task.py list [--mine] [--status <s>]
 python3 ./.trellis/scripts/task.py list-archive
 
-# Code-spec context (injected into implement/check agents via JSONL).
-# `implement.jsonl` / `check.jsonl` are seeded on `task create` for sub-agent-capable
-# platforms; the AI curates real spec + research entries during planning when needed.
+# Code-Spec Context（通过 JSONL 注入 implement/check agent）。
+# 对支持 sub-agent 的平台，`task create` 会生成空的 `implement.jsonl` / `check.jsonl`；
+# AI 在规划阶段整理真正的 Spec + 研究条目。若 seeded manifest 仍为空，`validate` 会失败，
+# 而 `start` 会拒绝启动，因为 sub-agent 将在没有 Spec Context 的情况下运行。
+# 有意这样做时，传入 `start --allow-empty-context`。
 python3 ./.trellis/scripts/task.py add-context <name> <action> <file> <reason>
 python3 ./.trellis/scripts/task.py list-context <name> [action]
 python3 ./.trellis/scripts/task.py validate <name>
 
-# Task metadata
+# Task 元数据
 python3 ./.trellis/scripts/task.py set-branch <name> <branch>
-python3 ./.trellis/scripts/task.py set-base-branch <name> <branch>    # PR target
+python3 ./.trellis/scripts/task.py set-base-branch <name> <branch>    # PR 目标分支
 python3 ./.trellis/scripts/task.py set-scope <name> <scope>
 
-# Hierarchy (parent/child)
+# 层级（parent/child）
 python3 ./.trellis/scripts/task.py add-subtask <parent> <child>
 python3 ./.trellis/scripts/task.py remove-subtask <parent> <child>
 
-# PR creation
+# 创建 PR
 python3 ./.trellis/scripts/task.py create-pr [name] [--dry-run]
 ```
 
-> Run `python3 ./.trellis/scripts/task.py --help` to see the authoritative, up-to-date list.
+> 运行 `python3 ./.trellis/scripts/task.py --help` 查看权威且最新的命令列表。
 
-**Current-task mechanism**: `task.py create` creates the task directory and (when session identity is available) auto-sets the per-session active-task pointer so the planning breadcrumb fires immediately. `task.py start` writes the same pointer (idempotent if already set) and flips `task.json.status` from `planning` to `in_progress`. State is stored under `.trellis/.runtime/sessions/`. If no context key is available from hook input, `TRELLIS_CONTEXT_ID`, or a platform-native session environment variable, there is no active task and `task.py start` fails with a session identity hint. `task.py finish` deletes the current session file (status unchanged). `task.py archive <task>` writes `status=completed`, moves the directory to `archive/`, and deletes any runtime session files that still point at the archived task.
+**当前 Task 机制**：`task.py create` 创建 Task 目录，并在 session 身份可用时自动设置该 session 的 active-task 指针，使 planning 面包屑立即生效。`task.py start` 写入同一个指针（若已设置则保持幂等），并把 `task.json.status` 从 `planning` 改为 `in_progress`。状态存储在 `.trellis/.runtime/sessions/` 下。如果无法从 hook 输入、`TRELLIS_CONTEXT_ID` 或平台原生 session 环境变量中获得 context key，就不存在 active Task，且 `task.py start` 会失败并提示如何提供 session 身份。`task.py finish` 删除当前 session 文件（status 不变）。`task.py archive <task>` 写入 `status=completed`，把目录移动到 `archive/`，并删除所有仍指向该已归档 Task 的 runtime session 文件。
 
-### Workspace System
+### Workspace 系统
 
-Records every AI session for cross-session tracking under `.trellis/workspace/<developer>/`.
+在 `.trellis/workspace/<developer>/` 下记录每次 AI session，以便跨 session 跟踪。
 
-- `journal-N.md` — session log. **Max 2000 lines per file**; a new `journal-(N+1).md` is auto-created when exceeded.
-- `index.md` — personal index (total sessions, last active).
+- `journal-N.md` — session 日志。**每个文件最多 2000 行**；超过后自动创建新的 `journal-(N+1).md`。
+- `index.md` — 个人索引（session 总数、最近活跃时间）。
 
 ```bash
-python3 ./.trellis/scripts/add_session.py --title "Title" --commit "hash" --summary "Summary"
+python3 ./.trellis/scripts/add_session.py --title "标题" --commit "hash" --summary "摘要"
 ```
 
-### Context Script
+### Context 脚本
 
 ```bash
-python3 ./.trellis/scripts/get_context.py                            # full session runtime
-python3 ./.trellis/scripts/get_context.py --mode packages            # available packages + spec layers
-python3 ./.trellis/scripts/get_context.py --mode phase --step <X.Y>  # detailed guide for a workflow step
+python3 ./.trellis/scripts/get_context.py                            # 完整 session runtime
+python3 ./.trellis/scripts/get_context.py --mode packages            # 可用的 package + Spec layer
+python3 ./.trellis/scripts/get_context.py --mode phase --step <X.Y>  # 某个工作流 Step 的详细指南
 ```
 
 ---
 
 <!--
-  WORKFLOW-STATE BREADCRUMB CONTRACT (read this before editing the tag blocks below)
+  WORKFLOW-STATE 面包屑契约（编辑下方标记块前请先阅读）
 
-  The [workflow-state:STATUS] blocks embedded in the ## Phase Index section
-  below are the SINGLE source of truth for the per-turn `<workflow-state>`
-  breadcrumb that every supported AI platform's UserPromptSubmit hook
-  reads. inject-workflow-state.py (Python platforms) and
-  inject-workflow-state.js (OpenCode plugin) only parse them — there is no
-  fallback dict baked into the scripts after v0.5.0-rc.0.
+  嵌入下方 ## 阶段索引中的 [workflow-state:STATUS] 标记块，是所有受支持
+  AI 平台的 UserPromptSubmit hook 每轮注入 `<workflow-state>` 面包屑的
+  唯一事实来源。inject-workflow-state.py（Python 平台）和
+  inject-workflow-state.js（OpenCode plugin）只负责解析；从 v0.5.0-rc.0
+  开始，脚本中不再内置后备字典。
 
-  STATUS charset: [A-Za-z0-9_-]+. When the hook can't find a tag, it
-  degrades to a generic "Refer to workflow.md for current step." line —
-  intentionally visible so users notice and fix a broken workflow.md.
+  STATUS 字符集：[A-Za-z0-9_-]+。当 hook 找不到标记时，会退化为通用的
+  "Refer to workflow.md for current step." 提示；该问题会被有意暴露，
+  以便用户注意并修复损坏的 workflow.md。
 
-  INVARIANT (test/regression.test.ts):
-    Every workflow-walkthrough step marked `[required · once]` must have a
-    matching enforcement line in its phase's [workflow-state:*] block. The
-    breadcrumb is the only per-turn channel; if a mandatory step isn't
-    mentioned there, the AI silently skips it (Phase 1 planning gate
-    skip and Phase 3.4 commit skip both manifested via this gap).
+  不变量（test/regression.test.ts）：
+    工作流详解中每个标记为 `[required · once]` 的 Step，都必须在所属
+    Phase 的 [workflow-state:*] 标记块中有对应的强制提醒。面包屑是
+    唯一的逐轮通道；如果没有提及某个必做 Step，AI 就会静默跳过它
+    （Phase 1 规划 gate 和 Phase 3.4 commit 都曾因此被跳过）。
 
-  TAG ↔ PHASE scoping:
-    [workflow-state:no_task]      → no active task; before Phase 1
-    [workflow-state:planning]     → all of Phase 1 (status='planning')
-    [workflow-state:planning-inline] → Codex inline variant of Phase 1
-    [workflow-state:in_progress]  → Phase 2 + Phase 3.2-3.4
-                                    (status stays 'in_progress' from
-                                    task.py start until task.py archive)
-    [workflow-state:in_progress-inline] → Codex inline variant of Phase 2/3
-    [workflow-state:completed]    → currently DEAD: cmd_archive flips
-                                    status and moves the dir in the same
-                                    call, so the resolver loses the
-                                    pointer (block kept for a future
-                                    explicit in_progress→completed
-                                    transition)
+  TAG ↔ PHASE 范围：
+    [workflow-state:no_task]      → 没有 active Task；位于 Phase 1 之前
+    [workflow-state:task_error]   → active Task 记录无法读取；继续前先修复它
+    [workflow-state:planning]     → 整个 Phase 1（status='planning'）
+    [workflow-state:planning-inline] → Codex inline 模式下的 Phase 1 变体
+    [workflow-state:in_progress]  → 覆盖 Phase 2 + Phase 3.2-3.4
+                                    （从 task.py start 到 task.py archive，
+                                    status 始终为 'in_progress'）
+    [workflow-state:in_progress-inline] → Codex inline 模式下的 Phase 2/3 变体
+    [workflow-state:completed]    → 当前不可达：cmd_archive 在同一次调用中
+                                    更新 status 并移动目录，因此解析器会
+                                    失去指针（保留此标记块，供未来显式的
+                                    in_progress→completed 状态转换使用）
 
-  Editing checklist:
-    - When you change a [workflow-state:STATUS] block, also check the
-      matching phase's `[required · once]` walkthrough steps for sync
-    - Run `trellis update` after editing to push the new bodies to
-      downstream user projects (block-level managed replacement)
-    - Full runtime contract:
+  编辑检查清单：
+    - 修改 [workflow-state:STATUS] 标记块时，也要检查对应 Phase 中
+      `[required · once]` 的工作流 Step 是否同步
+    - 编辑后运行 `trellis update`，把新内容推送到下游用户项目
+      （按标记块管理并替换）
+    - 完整 runtime 契约：
       .trellis/spec/cli/backend/workflow-state-contract.md
 -->
 
-## Phase Index
+## 阶段索引
 
 ```
-Phase 1: Plan    → classify, get task-creation consent, then write planning artifacts
-Phase 2: Execute → implement only after task status is in_progress
-Phase 3: Finish  → verify, update spec, commit, and wrap up
+Phase 1: 规划 → 分类、取得创建 Task 的同意，然后编写规划产物
+Phase 2: 执行 → 只有 Task status 为 in_progress 后才实施
+Phase 3: 收尾 → 验证、更新 Spec、commit 并完成收尾
 ```
 
-### Request Triage
+### 请求分类
 
-- Simple conversation or small task: ask only whether this turn should create a Trellis task. If the user says no, skip Trellis for this session.
-- Complex task: ask whether you may create a Trellis task and enter planning. If the user says no, do not do broad inline implementation; explain, clarify scope, or suggest a smaller split.
-- User approval to create a task is not approval to start implementation. Planning still happens first.
+- 简单对话或小型工作：只询问本轮是否应该创建 Trellis Task。如果用户回答否，本 session 跳过 Trellis。
+- 复杂工作：询问是否可以创建 Trellis Task 并进入规划。如果用户回答否，不要在当前对话中直接进行大范围实施；应解释、澄清范围，或建议拆成更小的工作。
+- 用户同意创建 Task，并不代表同意开始实施。仍然必须先规划。
 
-### Planning Artifacts
+### 规划产物
 
-- `prd.md` — requirements, scope, decision basis, and user-visible outcomes. Do not put technical design or execution checklists here.
-- `design.md` — technical design for complex tasks: boundaries, contracts, data flow, tradeoffs, compatibility, rollout / rollback shape.
-- `implement.md` — execution plan for complex tasks: ordered checklist, validation commands, review gates, and rollback points.
-- `implement.jsonl` / `check.jsonl` — spec and research manifests for sub-agent context. They do not replace `implement.md`.
-- Lightweight tasks may be PRD-only. Complex tasks must have `prd.md`, `design.md`, and `implement.md` before `task.py start`.
+- `prd.md` — 需求、约束和验收标准。不要在这里放技术设计或执行检查清单。
+- `design.md` — 复杂 Task 的技术设计：边界、契约、数据流、权衡、兼容性、发布/回滚方案。
+- `implement.md` — 复杂 Task 的执行计划：有序检查清单、验证命令、审核 gate 和回滚点。
+- `implement.jsonl` / `check.jsonl` — sub-agent Context 使用的 Spec 和研究清单。它们不能替代 `implement.md`。
+- 轻量 Task 可以只有 PRD。复杂 Task 在运行 `task.py start` 前必须具备 `prd.md`、`design.md` 和 `implement.md`。
 
-### Parent / Child Task Trees
+### 父/子 Task 树
 
-Use a parent task when one user request contains several independently verifiable deliverables. The parent task owns the source requirement set, the task map, cross-child acceptance criteria, and final integration review; it normally should not be the implementation target unless it also has direct work.
+当一个用户请求包含多个可独立验证的交付物时，使用 parent Task。parent Task 负责原始需求集合、Task 映射、跨 child 验收标准和最终集成审核；除非它本身也有直接工作，否则通常不应作为实施目标。
 
-Use child tasks for deliverables that can be planned, implemented, checked, and archived independently. Parent/child structure is not a dependency system: if one child must wait for another, write that ordering in the child `prd.md` / `implement.md` and keep each child's acceptance criteria testable.
+child Task 用于可独立规划、实施、检查和归档的交付物。parent/child 结构不是依赖系统：如果某个 child 必须等待另一个 child，请把顺序写入该 child 的 `prd.md` / `implement.md`，并确保每个 child 的验收标准都可测试。
 
-Create new children with `task.py create "<title>" --slug <name> --parent <parent-dir>`. Link existing tasks with `task.py add-subtask <parent> <child>`, and unlink mistakes with `task.py remove-subtask <parent> <child>`.
+使用 `task.py create "<title>" --slug <name> --parent <parent-dir>` 创建新的 child。使用 `task.py add-subtask <parent> <child>` 关联已有 Task，使用 `task.py remove-subtask <parent> <child>` 解除错误关联。
 
-<!-- Per-turn breadcrumb: shown when there is no active task (before Phase 1) -->
+<!-- 每轮面包屑：没有 active Task 时显示（Phase 1 之前） -->
 
 [workflow-state:no_task]
-No active task. First classify the current turn and ask for task-creation consent before creating any Trellis task.
-Simple conversation / small task: ask only whether this turn should create a Trellis task. If the user says no, skip Trellis for this session.
-Complex task: ask the user if you can create a Trellis task and enter the planning phase. If the user says no, explain, clarify scope, or suggest a smaller split.
+没有 active Task。首先对当前轮次进行分类，并在创建任何 Trellis Task 前取得用户对创建 Task 的同意。
+简单对话 / 小型工作：只询问本轮是否应该创建 Trellis Task。如果用户回答否，本 session 跳过 Trellis。
+复杂工作：询问用户是否可以创建 Trellis Task 并进入规划阶段。如果用户回答否，应解释、澄清范围，或建议拆成更小的工作。
 [/workflow-state:no_task]
 
-### Phase 1: Plan
-- 1.0 Create task `[required · once]` (only after task-creation consent)
-- 1.1 Requirement exploration `[required · repeatable]` (`prd.md`; complex tasks also need `design.md` + `implement.md`)
-- 1.2 Research `[optional · repeatable]`
-- 1.3 Configure context `[required · once]` — Claude Code, Cursor, OpenCode, Codex, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Grok, Kimi Code (sub-agent-dispatch platforms only; inline platforms skip)
-- 1.4 Activate task `[required · once]` (review gate, then `task.py start`; status → in_progress)
-- 1.5 Completion criteria
+<!-- 每轮面包屑：当前 active Task 记录无法读取时显示。 -->
 
-<!-- Per-turn breadcrumb: shown throughout Phase 1 (status='planning') -->
+[workflow-state:task_error]
+当前 active Task 记录无法读取。不要创建或激活另一个 Task。
+检查上面命名的 Task 目录并修复其中的 task.json。它必须是具有非空 status 的有效 JSON 对象。
+保留已有 Task 字段和产物。如果无法安全确定正确 status，在重建记录前询问用户。
+[/workflow-state:task_error]
+
+### Phase 1：规划
+- 1.0 创建 Task `[required · once]`（仅在取得创建 Task 的同意后）
+- 1.1 探索需求 `[required · repeatable]`（`prd.md`；复杂 Task 还需要 `design.md` + `implement.md`）
+- 1.2 研究 `[optional · repeatable]`
+- 1.3 配置 Context `[required · once]` — Claude Code、Cursor、OpenCode、Codex、Kiro、Gemini、Qoder、CodeBuddy、Copilot、Droid、Pi、Oh My Pi、ZCode、Snow、Reasonix、Grok、Kimi Code（仅适用于派发 sub-agent 的平台；内联平台跳过）
+- 1.4 激活 Task `[required · once]`（通过审核 gate 后运行 `task.py start`；status → in_progress）
+- 1.5 完成标准
+
+<!-- 每轮面包屑：整个 Phase 1 期间显示（status='planning'） -->
 
 [workflow-state:planning]
-Load `trellis-brainstorm`; stay in planning.
-Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
-Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
-Sub-agent mode: curate `implement.jsonl` and `check.jsonl` as spec/research manifests before start.
+加载 `trellis-brainstorm`；停留在规划阶段。
+轻量 Task：`prd.md` 可以足够。复杂 Task：完成 `prd.md`、`design.md` 和 `implement.md`；在运行 `task.py start` 前请求审核。
+多交付物范围：考虑使用一个 parent Task 加多个可独立验证的 child Task；依赖关系必须写在 child 产物中，不能由树中的位置暗示。
+sub-agent 模式：开始前把 `implement.jsonl` 和 `check.jsonl` 整理为 Spec/research manifest。
 [/workflow-state:planning]
 
-<!-- Per-turn breadcrumb: shown throughout Phase 1 when codex.dispatch_mode=inline.
-     Codex-only opt-in alternate to [workflow-state:planning]. The main agent
-     edits code directly in Phase 2, so jsonl curation is skipped —
-     the inline workflow loads `trellis-before-dev` instead of injecting JSONL
-     into a sub-agent. -->
+<!-- 每轮面包屑：codex.dispatch_mode=inline 时，在整个 Phase 1 期间显示。
+     这是仅供 Codex 选择启用的 [workflow-state:planning] 替代方案。主 agent
+     会在 Phase 2 直接编辑代码，因此跳过 jsonl 整理；inline 工作流加载
+     `trellis-before-dev`，而不是把 JSONL 注入 sub-agent。 -->
 
 [workflow-state:planning-inline]
-Load `trellis-brainstorm`; stay in planning.
-Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
-Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
-Inline mode: skip jsonl curation; Phase 2 reads artifacts/specs via `trellis-before-dev`.
+加载 `trellis-brainstorm`；停留在规划阶段。
+轻量 Task：`prd.md` 可以足够。复杂 Task：完成 `prd.md`、`design.md` 和 `implement.md`；在运行 `task.py start` 前请求审核。
+多交付物范围：考虑使用一个 parent Task 加多个可独立验证的 child Task；依赖关系必须写在 child 产物中，不能由树中的位置暗示。
+inline 模式：跳过 jsonl 整理；Phase 2 通过 `trellis-before-dev` 读取产物/Spec。
 [/workflow-state:planning-inline]
 
-### Phase 2: Execute
-- 2.1 Implement `[required · repeatable]`
-- 2.2 Quality check `[required · repeatable]`
-- 2.3 Rollback `[on demand]`
+### Phase 2：执行
+- 2.1 实施 `[required · repeatable]`
+- 2.2 质量检查 `[required · repeatable]`
+- 2.3 回滚 `[on demand]`
 
-<!-- Per-turn breadcrumb: shown while status='in_progress'.
-     Scope: all of Phase 2 + Phase 3.2-3.4 (status stays 'in_progress' from
-     task.py start until task.py archive; only archive flips it). The body
-     therefore must cover every required step from implementation through
-     commit, including Phase 3.3 spec update and Phase 3.4 commit. -->
+<!-- 每轮面包屑：status='in_progress' 时显示。
+     范围：整个 Phase 2 + Phase 3.2-3.4（从 task.py start 到 task.py archive，
+     status 始终为 'in_progress'；只有 archive 会改变它）。因此，此 block
+     必须覆盖从实施到 commit 的所有必做 Step，包括 Phase 3.3 Spec 更新和
+     Phase 3.4 commit。 -->
 
-Sub-agent dispatch protocol applies to all platforms and all sub-agents, including native Codex `SubagentStart` context injection with child-side pull fallback, class-2 Gemini/Qoder/Copilot/Reasonix/Trae/Grok/Kimi Code/DeepSeek Harness, hook-backed ZCode/Snow, and `trellis-research`: every dispatch prompt starts with `Active task: <task path from task.py current>` before role-specific instructions. On Grok Build, use `spawn_subagent` with `subagent_type` set to the Trellis agent name (e.g. `trellis-implement`). On Kimi Code, dispatch the built-in `coder` / `explore` sub-agent with the matching `.kimi-code/skills/trellis-<role>/SKILL.md` instructions. On DeepSeek Harness, tell the child to load the matching `.dsh/skills/trellis-agent-<role>/SKILL.md` exactly once, then choose the synchronization path by capability. If the optional companion plugin exposes `trellis_wait`, dispatch `subagent` in its default continuable background mode, continue independent work, and call `trellis_wait` once per dependent child id when a dependent gate is next; each call returns only after DSH has queued that child's native settlement notice. Without `trellis_wait`, dispatch each child with `run_in_background: false` from the outset so no dependent gate can overtake it. Never simulate waiting with shell sleep, polling loops, `job_output`, repeated `list_agents`, or another long-running command, and never leave a background child without an event-driven wait path.
+sub-agent 派发协议适用于所有平台和所有 sub-agent，包括使用原生 Codex `SubagentStart` Context 注入及子 Agent 侧拉取回退、class-2 Gemini/Qoder/Copilot/Reasonix/Trae/Grok/Kimi Code/DeepSeek Harness、基于 Hook 的 ZCode/Snow，以及 `trellis-research`：每个派发提示都必须以 `Active task: <task path from task.py current>` 开头，然后才是角色专属指令。在 Grok Build 上，使用 `spawn_subagent`，并将 `subagent_type` 设置为 Trellis Agent 名称（例如 `trellis-implement`）。在 Kimi Code 上，使用匹配的 `.kimi-code/skills/trellis-<role>/SKILL.md` 说明派发内置 `coder` / `explore` sub-agent。在 DeepSeek Harness 上，要求子 Agent 恰好加载一次匹配的 `.dsh/skills/trellis-agent-<role>/SKILL.md`，然后按能力选择同步路径。可选配套插件提供 `trellis_wait` 时，以默认的可继续后台模式派发 `subagent`，继续独立工作，并在下一个依赖关卡时对每个依赖 child id 调用一次 `trellis_wait`；每次调用仅在 DSH 已排入该 child 的原生完成通知后返回。没有 `trellis_wait` 时，从一开始就以 `run_in_background: false` 派发每个 child，确保依赖关卡不会越过它。不得用 shell sleep、轮询循环、`job_output`、重复 `list_agents` 或其他长时间运行命令模拟等待，也不得留下没有事件驱动等待路径的后台 child。
 
 [workflow-state:in_progress]
-Tools: `trellis-implement` / `trellis-research` name sub-agent roles dispatched through your platform's sub-agent mechanism, not skills the main session loads itself (on Claude Code: use the Task/Agent tool, never the Skill tool). `trellis-update-spec` is a skill. `trellis-check` exists as both; prefer the Agent/role form when verifying after code changes.
-On DeepSeek Harness, role instructions ship as collision-free `trellis-agent-implement` / `trellis-agent-check` / `trellis-agent-research` skills under `.dsh/skills/`. The main session must not load them itself: tell the child to load the matching role skill exactly once. If `trellis_wait` is available, use the default background mode, do independent work, then call `trellis_wait` once per dependent child id and consume each native settlement notice before entering the dependent gate. If it is unavailable, dispatch every child with `run_in_background: false` from the outset. Do not poll, sleep, or start a background child without an event-driven wait path.
-Flow: `trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
-Main-session default: dispatch implement/check sub-agents. Sub-agent self-exemption: if already running as `trellis-implement`, do NOT spawn another `trellis-implement` or `trellis-check`; if already running as `trellis-check`, do NOT spawn another `trellis-check` or `trellis-implement`. Dispatch is main session only.
-Dispatch prompt starts with `Active task: <task path from task.py current>`. Read context: jsonl entries -> `prd.md` -> `design.md if present` -> `implement.md if present`.
+工具：`trellis-implement` / `trellis-research` 是通过平台 sub-agent 机制派发的 sub-agent 角色，而不是主 session 自己加载的 skill（Claude Code 上使用 Task/Agent tool，绝不使用 Skill tool）。`trellis-update-spec` 是 skill。`trellis-check` 同时存在两种形式；代码修改后验证时优先使用 Agent/角色形式。
+在 DeepSeek Harness 上，角色说明作为不会冲突的 `trellis-agent-implement` / `trellis-agent-check` / `trellis-agent-research` skills，位于 `.dsh/skills/`。主 session 不得自行加载它们：应要求 child 恰好加载一次匹配角色 skill。若 `trellis_wait` 可用，使用默认后台模式，执行独立工作，然后对每个依赖 child id 调用一次 `trellis_wait`，并在进入依赖关卡前消费每条原生完成通知。若不可用，从一开始就以 `run_in_background: false` 派发每个 child。不得轮询、sleep，也不得启动没有事件驱动等待路径的后台 child。
+流程：`trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`。
+主 session 默认行为：派发 implement/check sub-agent。sub-agent 自我豁免：如果已经作为 `trellis-implement` 运行，不要再启动 `trellis-implement` 或 `trellis-check`；如果已经作为 `trellis-check` 运行，不要再启动 `trellis-check` 或 `trellis-implement`。只有主 session 才负责派发。
+派发提示以 `Active task: <task path from task.py current>` 开头。读取 Context 的顺序：jsonl 条目 -> `prd.md` -> `design.md if present` -> `implement.md if present`。
 [/workflow-state:in_progress]
 
-<!-- Per-turn breadcrumb: shown while status='in_progress' when
-     codex.dispatch_mode=inline. Codex-only opt-in alternate to
-     [workflow-state:in_progress]. The main session edits code directly
-     instead of dispatching sub-agents. -->
+<!-- 每轮面包屑：codex.dispatch_mode=inline 且 status='in_progress' 时显示。
+     这是仅供 Codex 选择启用的 [workflow-state:in_progress] 替代方案。
+     主 session 直接编辑代码，而不是派发 sub-agent。 -->
 
 [workflow-state:in_progress-inline]
-Flow: `trellis-before-dev` -> edit -> `trellis-check` -> validation -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
-Do not dispatch implement/check sub-agents in inline mode.
-Read context: `prd.md` -> `design.md if present` -> `implement.md if present`, plus relevant spec/research loaded by skills.
+流程：`trellis-before-dev` -> 编辑 -> `trellis-check` -> 验证 -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`。
+inline 模式下不要派发 implement/check sub-agent。
+读取 Context：`prd.md` -> `design.md if present` -> `implement.md if present`，再加上 skill 加载的相关 Spec/research。
 [/workflow-state:in_progress-inline]
 
-### Phase 3: Finish
-- 3.2 Debug retrospective `[on demand]`
-- 3.3 Spec update `[required · once]`
-- 3.4 Commit changes `[required · once]`
-- 3.5 Wrap-up reminder
+### Phase 3：收尾
+- 3.2 调试复盘 `[on demand]`
+- 3.3 更新 Spec `[required · once]`
+- 3.4 提交改动 `[required · once]`
+- 3.5 收尾提醒
 
-> Note: step 3.1 was folded into 2.2 (last-iteration full-scope check) and 3.4 (commit preamble). Numbering kept stable to avoid breaking external references.
+> 说明：step 3.1 已合并到 2.2（最后一轮全范围检查）和 3.4（提交前置检查）中。保留编号是为了避免破坏外部引用。
 
-<!-- Per-turn breadcrumb: shown while status='completed'.
-     Currently DEAD in normal flow: cmd_archive writes status='completed' in
-     the same call that moves the task dir to archive/, so the active-task
-     resolver loses the pointer and the hook never fires on archived tasks.
-     Block preserved for a future status-transition redesign (e.g. an
-     explicit in_progress→completed command). Edit through the same spec
-     channel as the live blocks. -->
+<!-- 每轮面包屑：status='completed' 时显示。
+     当前在正常流程中不可达：cmd_archive 在同一次调用中写入 status='completed'
+     并把 Task 目录移动到 archive/，所以 active-task 解析器会失去指针，
+     hook 永远不会在已归档 Task 上触发。保留此标记块，供未来状态转换重构
+     使用（例如显式的 in_progress→completed command）。请通过与其他生效标记块
+     相同的 Spec 渠道编辑它。 -->
 
 [workflow-state:completed]
-Code committed. Run `/trellis:finish-work`; if dirty, return to Phase 3.4 first.
+代码已 commit。运行 `/trellis:finish-work`；如果工作区仍有未提交改动，先返回 Phase 3.4。
 [/workflow-state:completed]
 
-### Rules
+### 规则
 
-1. Identify which Phase you're in, then continue from the next step there
-2. Run steps in order inside each Phase; `[required]` steps can't be skipped
-3. Phases can roll back (e.g., Execute reveals a prd defect → return to Plan to fix, then re-enter Execute)
-4. Steps tagged `[once]` are skipped if the output already exists; don't re-run
-5. Artifact presence informs the next step; missing `design.md` / `implement.md` is valid for lightweight tasks and incomplete planning for complex tasks.
+1. 识别当前所在的 Phase，然后从该 Phase 的下一个 Step 继续
+2. 在每个 Phase 内按顺序执行 Step；不能跳过 `[required]` Step
+3. Phase 可以回滚（例如，执行时发现 PRD 缺陷 → 返回规划阶段修复，然后重新进入执行阶段）
+4. 如果输出已经存在，跳过标记为 `[once]` 的 Step；不要重复运行
+5. 根据产物是否存在判断下一步；对轻量 Task，缺少 `design.md` / `implement.md` 是正常的；对复杂 Task，这意味着规划尚未完成。
 
-### Active Task Routing
+### 当前 Task 路由
 
-When a user request matches one of these intents inside an active task, route first, then load the detailed phase step if needed.
+当用户请求与 active Task 中的以下意图之一匹配时，先进行路由，再按需加载详细 Phase Step。
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-- Planning or unclear requirements -> `trellis-brainstorm`.
-- `in_progress` implementation/check -> dispatch `trellis-implement` / `trellis-check`.
-- Repeated debugging -> `trellis-break-loop`; spec updates -> `trellis-update-spec`.
+- 正在规划或需求不清楚 -> `trellis-brainstorm`。
+- `in_progress` 实施/检查 -> 派发 `trellis-implement` / `trellis-check`。
+- 反复调试 -> `trellis-break-loop`；更新 Spec -> `trellis-update-spec`。
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [codex-inline, Kilo, Antigravity, Devin]
 
-- Planning or unclear requirements -> `trellis-brainstorm`.
-- Before editing -> `trellis-before-dev`; after editing -> `trellis-check`.
-- Repeated debugging -> `trellis-break-loop`; spec updates -> `trellis-update-spec`.
+- 正在规划或需求不清楚 -> `trellis-brainstorm`。
+- 编辑前 -> `trellis-before-dev`；编辑后 -> `trellis-check`。
+- 反复调试 -> `trellis-break-loop`；更新 Spec -> `trellis-update-spec`。
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-### Guardrails
+### 防护规则
 
-- Task creation approval is not implementation approval; implementation waits for `task.py start` after artifact review.
-- PRD-only is valid for lightweight tasks; complex tasks need `design.md` + `implement.md`.
-- Planning must be persisted to task artifacts; checks must run before reporting completion.
+- 同意创建 Task 并不等于同意实施；完成产物审核并运行 `task.py start` 后才能实施。
+- 对轻量 Task，仅有 PRD 是有效的；复杂 Task 需要 `design.md` + `implement.md`。
+- 规划必须持久化到 Task 产物；报告完成前必须执行检查。
 
-### Loading Step Detail
+### 加载 Step 详情
 
-At each step, run this to fetch detailed guidance:
+每个 Step 都运行以下命令来获取详细指南：
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode phase --step <step>
-# e.g. python3 ./.trellis/scripts/get_context.py --mode phase --step 1.1
+# 例如：python3 ./.trellis/scripts/get_context.py --mode phase --step 1.1
 ```
 
 ---
 
-## Phase 1: Plan
+## Phase 1：规划
 
-Goal: classify the request, get task-creation consent when a task is needed, and produce the planning artifacts required before implementation.
+目标：对请求分类，在需要 Task 时取得创建 Task 的同意，并产出实施前所需的规划产物。
 
-#### 1.0 Create task `[required · once]`
+#### 1.0 创建 Task `[required · once]`
 
-Create the task directory only after task-creation consent. The command sets status to `planning`, writes `task.json`, creates a default `prd.md`, and auto-targets the new task when session identity is available:
+仅在取得创建 Task 的同意后创建 Task 目录。该命令把 status 设为 `planning`，写入 `task.json`，创建默认 `prd.md`，并在 session identity 可用时自动把新 Task 设为目标：
 
 ```bash
 python3 ./.trellis/scripts/task.py create "<task title>" --slug <name>
 ```
 
-`--slug` is the human-readable name only. Do **not** include the `MM-DD-` date prefix; `task.py create` adds that prefix automatically.
+`--slug` 只是人类可读名称。**不要**包含 `MM-DD-` 日期前缀；`task.py create` 会自动添加该前缀。
 
-For task trees, create the parent task first and then create each child with `--parent <parent-dir>`. Do not start the parent just because children exist; start the child that owns the next independently verifiable deliverable.
+对于 Task 树，先创建 parent Task，再使用 `--parent <parent-dir>` 创建每个 child。不要仅仅因为存在 child 就 start parent；应 start 负责下一个可独立验证交付物的 child。
 
-After this command succeeds, the per-turn breadcrumb auto-switches to `[workflow-state:planning]`, telling the AI to stay in planning.
+该命令成功后，每轮面包屑会自动切换到 `[workflow-state:planning]`，提醒 AI 停留在规划阶段。
 
-Run only `create` here — do not also run `start`. `start` flips status to `in_progress`, which switches the breadcrumb to the implementation phase before planning artifacts are reviewed. Save `start` for step 1.4.
+这里只运行 `create`，不要同时运行 `start`。`start` 会把 status 改为 `in_progress`，从而在规划产物审核前就把面包屑切到实施阶段。把 `start` 留到 1.4。
 
-Skip when `python3 ./.trellis/scripts/task.py current --source` already points to a task.
+当 `python3 ./.trellis/scripts/task.py current --source` 已指向某个 Task 时跳过。
 
-#### 1.1 Requirement exploration `[required · repeatable]`
+#### 1.1 探索需求 `[required · repeatable]`
 
-Load the `trellis-brainstorm` skill and explore requirements interactively with the user per the skill's guidance.
+加载 `trellis-brainstorm` skill，并按照该 skill 的指南与用户交互式探索需求。
 
-The brainstorm skill will guide you to:
-- Ask one question at a time
-- Prefer researching over asking the user
-- Prefer offering options over open-ended questions
-- Update `prd.md` immediately after each user answer
-- Split large scopes into a parent task plus child tasks when the deliverables can be verified independently
-- Keep `prd.md` focused on requirements and acceptance criteria
-- For complex tasks, produce `design.md` and `implement.md` before implementation starts
+brainstorm skill 会指导你：
+- 每次只问一个问题
+- 优先 research，而不是询问用户
+- 优先提供选项，而不是提出开放式问题
+- 用户每次回答后立刻更新 `prd.md`
+- 当交付物可以独立验证时，把大范围工作拆成一个 parent Task 和多个 child Task
+- 让 `prd.md` 聚焦需求和验收标准
+- 对复杂 Task，在开始实施前产出 `design.md` 和 `implement.md`
 
-When considering a parent/child split:
-- Use a parent task when one request contains several independently verifiable deliverables.
-- Parent tasks own source requirements, child-task mapping, cross-child acceptance criteria, and final integration review.
-- Child tasks own actual deliverables that can be planned, implemented, checked, and archived independently.
-- Parent/child structure is not a dependency system. If child B depends on child A, write that ordering in child B's `prd.md` / `implement.md`.
-- Start the child task that owns the next deliverable. Do not start the parent unless the parent itself has direct implementation work.
+考虑 parent/child 拆分时：
+- 当一个请求包含多个可独立验证的交付物时，使用 parent Task。
+- parent Task 负责原始需求、child Task 映射、跨 child 验收标准和最终集成审核。
+- child Task 负责可独立规划、实施、检查和归档的实际交付物。
+- parent/child 结构不是依赖系统。如果 child B 依赖 child A，请把顺序写入 child B 的 `prd.md` / `implement.md`。
+- start 负责下一个交付物的 child Task。除非 parent 本身有直接实施工作，否则不要 start parent。
 
-Return to this step whenever requirements change and revise the relevant artifact.
+每当需求发生变化，就返回此 Step 并修改相关产物。
 
-#### 1.2 Research `[optional · repeatable]`
+#### 1.2 研究 `[optional · repeatable]`
 
-Research can happen at any time during requirement exploration. It isn't limited to local code — you can use any available tool (MCP servers, skills, web search, etc.) to look up external information, including third-party library docs, industry practices, API references, etc.
+研究可以在需求探索期间的任何时刻进行，并不限于本地代码。你可以使用任何可用工具（MCP server、skill、网络搜索等）查找外部信息，包括第三方库文档、行业实践、API 参考资料等。
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-Spawn the research sub-agent:
+启动 research sub-agent：
 
-- **Agent type**: `trellis-research`
-- **Task description**: Research <specific question>
-- **Key requirement**: Research output MUST be persisted to `{TASK_DIR}/research/`
-- **DeepSeek Harness**: tell the child to load `trellis-agent-research` exactly once. If `trellis_wait` is available, use the default continuable background mode, dispatch independent questions concurrently when useful, continue unrelated work, then call `trellis_wait` once per child id and consume each settlement notice before advancing. Without `trellis_wait`, dispatch each required child with `run_in_background: false`; do not poll or sleep.
+- **Agent 类型**：`trellis-research`
+- **Task 描述**：研究 <specific question>
+- **关键要求**：研究输出必须持久化到 `{TASK_DIR}/research/`
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-research`。若 `trellis_wait` 可用，使用默认的可继续后台模式，在有用时并行派发独立问题，继续无关工作，然后对每个 child id 调用一次 `trellis_wait`，并在推进前消费每条完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发每个必需 child；不得轮询或 sleep。
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [codex-inline, Kilo, Antigravity, Devin]
 
-Do the research in the main session directly and write findings into `{TASK_DIR}/research/`. `codex-inline` is the explicit mode that keeps work in the main session.
+直接在主 Session 中完成研究，并把发现写入 `{TASK_DIR}/research/`。`codex-inline` 是明确要求在主 Session 中执行工作的模式。
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-**Research artifact conventions**:
-- One file per research topic (e.g. `research/auth-library-comparison.md`)
-- Record third-party library usage examples, API references, version constraints in files
-- Note relevant spec file paths you discovered for later reference
+**研究产物约定**：
+- 每个研究主题一个文件（例如 `research/auth-library-comparison.md`）
+- 把第三方库使用示例、API 参考资料、版本约束记录到文件中
+- 记录你发现的相关 Spec 文件路径，供后续参考
 
-Brainstorm and research can interleave freely — pause to research a technical question, then return to talk with the user.
+需求探索和研究可以自由交错——暂停去研究一个技术问题，然后回来继续与用户讨论。
 
-**Key principle**: Research output must be written to files, not left only in the chat. Conversations get compacted; files don't.
+**关键原则**：研究输出必须写入文件，不能只留在聊天中。对话会被压缩，文件不会。
 
-#### 1.3 Configure context `[required · once]`
+#### 1.3 配置 Context `[required · once]`
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-Curate `implement.jsonl` and `check.jsonl` so the Phase 2 sub-agents get the right spec/research context. These files were seeded on `task create` with a single self-describing `_example` line; your job here is to fill in real entries.
+整理 `implement.jsonl` 和 `check.jsonl`，让 Phase 2 sub-agent 获得正确的 Spec/研究 Context。这些文件由 `task create` 生成，初始只有一行自描述的 `_example`；你需要填写真正的条目。
 
-**Location**: `{TASK_DIR}/implement.jsonl` and `{TASK_DIR}/check.jsonl` (already exist).
+**位置**：`{TASK_DIR}/implement.jsonl` 和 `{TASK_DIR}/check.jsonl`（已经存在）。
 
-**Format**: one JSON object per line — `{"file": "<path>", "reason": "<why>"}`. Paths are repo-root relative.
+**格式**：每行一个 JSON 对象 — `{"file": "<path>", "reason": "<why>"}`。路径相对于 repo root。
 
-**What to put in**:
-- **Spec files** — `.trellis/spec/<package>/<layer>/index.md` and any specific guideline files (`error-handling.md`, `conventions.md`, etc.) relevant to this task
-- **Research files** — `{TASK_DIR}/research/*.md` that the sub-agent will need to consult
+**应放入的内容**：
+- **Spec 文件** — `.trellis/spec/<package>/<layer>/index.md`，以及与此 Task 相关的具体规范文件（`error-handling.md`、`conventions.md` 等）
+- **研究文件** — sub-agent 需要查阅的 `{TASK_DIR}/research/*.md`
 
-**What NOT to put in**:
-- Code files (`src/**`, `packages/**/*.ts`, etc.) — those are read by the sub-agent during implementation, not pre-registered here
-- Files you're about to modify — same reason
+**不应放入的内容**：
+- 代码文件（`src/**`、`packages/**/*.ts` 等）——sub-agent 在实施过程中自行读取，不需要预先登记
+- 你即将修改的文件——原因相同
 
-**Split between the two files**:
-- `implement.jsonl` → specs + research the implement sub-agent needs to write code correctly
-- `check.jsonl` → specs for the check sub-agent (quality guidelines, check conventions, same research if needed)
+**两个文件的分工**：
+- `implement.jsonl` → implement sub-agent 正确编码所需的 Spec + 研究资料
+- `check.jsonl` → check sub-agent 使用的 Spec（质量规范、检查约定，必要时包含同一份研究资料）
 
-These manifests do not replace `implement.md`. `implement.md` is the human-readable execution plan for a complex task; jsonl files only list context files to inject or load.
+这些 manifest 不能替代 `implement.md`。`implement.md` 是复杂 Task 面向人类的执行计划；jsonl 文件只列出需要注入或加载的 Context 文件。
 
-**How to discover relevant specs**:
+**如何发现相关 Spec**：
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode packages
 ```
 
-Lists every package + its spec layers with paths. Pick the entries that match this task's domain.
+列出每个 package 及其 Spec layer 和路径。选择与此 Task 领域匹配的条目。
 
-**How to append entries**:
+**如何追加条目**：
 
-Either edit the jsonl file directly in your editor, or use:
+可以直接在编辑器中修改 jsonl 文件，也可以使用：
 
 ```bash
 python3 ./.trellis/scripts/task.py add-context "$TASK_DIR" implement "<path>" "<reason>"
 python3 ./.trellis/scripts/task.py add-context "$TASK_DIR" check "<path>" "<reason>"
 ```
 
-Delete the seed `_example` line once real entries exist (optional — it's skipped automatically by consumers).
+有真实条目后，可以删除 seed `_example` 行（可选——使用方会自动跳过它）。
 
-Ready gate: both `implement.jsonl` and `check.jsonl` must contain at least one real `{"file": "...", "reason": "..."}` entry before `task.py start`. The seed `_example` row alone is not ready.
+就绪门禁：运行 `task.py start` 前，`implement.jsonl` 和 `check.jsonl` 都必须至少包含一条真实的 `{"file": "...", "reason": "..."}` 记录。只有 seed `_example` 行不算就绪。
 
-Skip this step only when both files already have real curated entries.
+仅当两个文件都已有真实的整理记录时，才跳过此步骤。
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [codex-inline, Kilo, Antigravity, Devin]
 
-Skip this step. Context is loaded directly by the `trellis-before-dev` skill in Phase 2.
+跳过此 Step。Phase 2 中由 `trellis-before-dev` skill 直接加载 Context。
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-#### 1.4 Activate task `[required · once]`
+#### 1.4 激活 Task `[required · once]`
 
-After artifact review, flip the task status to `in_progress`:
+产物审核通过后，把 Task status 改为 `in_progress`：
 
 ```bash
 python3 ./.trellis/scripts/task.py start <task-dir>
 ```
 
-For lightweight tasks, `prd.md` can be enough. For complex tasks, `prd.md`, `design.md`, and `implement.md` must exist and be reviewed before start. On sub-agent-dispatch platforms, `implement.jsonl` and `check.jsonl` must both have real curated entries before start. Runtime consumers tolerate missing or seed-only manifests for compatibility, but that tolerance is not a planning-ready state.
+轻量 Task 可以只有 `prd.md`。复杂 Task 必须先完成并审核 `prd.md`、`design.md` 和 `implement.md`。在派发 sub-agent 的平台上，开始前 `implement.jsonl` 和 `check.jsonl` 都必须包含真实的整理记录。Runtime 使用方为了兼容性可以容忍文件缺失或只有 seed 的 manifest，但这不代表规划已就绪。
 
-After this command succeeds, the breadcrumb auto-switches to `[workflow-state:in_progress]`, and the rest of Phase 2 / 3 follows.
+该命令成功后，每轮面包屑会自动切换到 `[workflow-state:in_progress]`，后续进入 Phase 2 / 3。
 
-If `task.py start` errors with a session-identity message (no context key from hook input, `TRELLIS_CONTEXT_ID`, or platform-native session env), follow the hint in the error to set up session identity, then retry.
+如果 `task.py start` 因 session 身份报错（无法从 hook 输入、`TRELLIS_CONTEXT_ID` 或平台原生 session 环境变量获得 context key），请按错误提示设置 session 身份，然后重试。
 
-#### 1.5 Completion criteria
+#### 1.5 完成标准
 
-| Condition | Required |
+| 条件 | 必须 |
 |------|:---:|
-| `prd.md` exists | ✅ |
-| User confirms task should enter implementation | ✅ |
-| `task.py start` has been run (status = in_progress) | ✅ |
-| `research/` has artifacts (complex tasks) | recommended |
-| `design.md` exists (complex tasks) | ✅ |
-| `implement.md` exists (complex tasks) | ✅ |
+| `prd.md` 存在 | ✅ |
+| 用户确认 Task 应进入实施阶段 | ✅ |
+| 已运行 `task.py start`（status = in_progress） | ✅ |
+| `research/` 中有产物（复杂 Task） | 建议 |
+| `design.md` 存在（复杂 Task） | ✅ |
+| `implement.md` 存在（复杂 Task） | ✅ |
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-| `implement.jsonl` and `check.jsonl` each contain at least one real curated entry (seed row does not count) | ✅ |
+| `implement.jsonl` 和 `check.jsonl` 各自至少包含一条真实的整理记录（seed 行不计入） | ✅ |
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 ---
 
-## Phase 2: Execute
+## Phase 2：执行
 
-Goal: turn reviewed planning artifacts into code that passes quality checks.
+目标：把已经审核的规划产物变成通过质量检查的代码。
 
-#### 2.1 Implement `[required · repeatable]`
+#### 2.1 实施 `[required · repeatable]`
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]
 
-Spawn the implement sub-agent:
+启动 implement sub-agent：
 
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
+- **Agent 类型**：`trellis-implement`
+- **Task 描述**：按照已审核的 Task 产物实施，查阅 `{TASK_DIR}/research/` 中的材料；最后运行项目 lint 和 type-check
+- **派发提示防护规则**：提示必须以 `Active task: <task path>` 开头，然后告诉已启动的 Agent，它已经是 `trellis-implement` sub-agent，必须直接实施，不要再启动 `trellis-implement` / `trellis-check`。
 
-The platform hook/plugin auto-handles:
-- Reads `implement.jsonl` and injects referenced spec/research files into the agent prompt
-- Injects `prd.md`, `design.md` if present, and `implement.md` if present
-- For Codex, `SubagentStart` supplies native context injection; the agent profile keeps child-side loading as the fallback
+平台 hook/plugin 会自动：
+- 读取 `implement.jsonl`，并把所引用的 Spec/研究文件注入 agent prompt
+- 注入 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md`
+- 对 Codex，`SubagentStart` 提供原生 Context 注入；Agent 配置保留子 Agent 侧加载作为回退
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]
 
 [Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-Spawn the implement sub-agent:
+启动 implement sub-agent：
 
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then explicitly say the spawned agent is already `trellis-implement` and must implement directly without spawning another `trellis-implement` / `trellis-check`.
-- **DeepSeek Harness**: tell the child to load `trellis-agent-implement` exactly once. If `trellis_wait` is available, use the default background mode, continue independent work, then wait once for that child id and consume its successful native settlement notice before Phase 2.2. Without `trellis_wait`, dispatch that child with `run_in_background: false`. Do not poll or sleep.
+- **Agent 类型**：`trellis-implement`
+- **Task 描述**：按照已审核的 Task 产物实施，查阅 `{TASK_DIR}/research/` 中的材料；最后运行项目 lint 和 type-check
+- **派发提示防护规则**：提示必须以 `Active task: <task path>` 开头，然后明确已启动的 agent 已经是 `trellis-implement`，必须直接实施，不能再启动 `trellis-implement` / `trellis-check`。
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-implement`。若 `trellis_wait` 可用，使用默认后台模式，继续独立工作，然后在 Phase 2.2 前对该 child id 等待一次并消费其成功的原生完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发该 child。不得轮询或 sleep。
 
-The pull-based sub-agent definition auto-handles the context load requirement:
-- Resolves the active task with `task.py current --source`, then reads `prd.md`, `design.md` if present, and `implement.md` if present
-- Reads `implement.jsonl` and requires the agent to load each referenced spec/research file before coding
+基于拉取的 sub-agent 定义会自动加载 Context：
+- 通过 `task.py current --source` 解析 active Task，然后读取 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md`
+- 读取 `implement.jsonl`，要求 agent 在编码前加载每个所引用的 Spec/研究文件
 
 [/Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [Kiro]
 
-Spawn the implement sub-agent:
+启动 implement sub-agent：
 
-- **Agent type**: `trellis-implement`
-- **Task description**: Implement the reviewed task artifacts, consulting materials under `{TASK_DIR}/research/`; finish by running project lint and type-check
-- **Dispatch prompt guard**: Tell the spawned agent it is already the `trellis-implement` sub-agent and must implement directly, not spawn another `trellis-implement` / `trellis-check`.
+- **Agent 类型**：`trellis-implement`
+- **Task 描述**：按照已审核的 Task 产物实施，查阅 `{TASK_DIR}/research/` 中的材料；最后运行项目 lint 和 type-check
+- **派发提示防护规则**：告诉已启动的 agent，它已经是 `trellis-implement` sub-agent，必须直接实施，不要再启动 `trellis-implement` / `trellis-check`。
 
-The platform prelude auto-handles the context load requirement:
-- Reads `implement.jsonl` and injects referenced spec/research files into the agent prompt
-- Injects `prd.md`, `design.md` if present, and `implement.md` if present
+平台 prelude 会自动：
+- 读取 `implement.jsonl`，并把所引用的 Spec/研究文件注入 agent prompt
+- 注入 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md`
 
 [/Kiro]
 
 [codex-inline, Kilo, Antigravity, Devin]
 
-1. Load the `trellis-before-dev` skill to read project guidelines
-2. Read `{TASK_DIR}/prd.md`, then `design.md` if present, then `implement.md` if present
-3. Consult materials under `{TASK_DIR}/research/`
-4. Implement the code per reviewed artifacts
-5. Run project lint and type-check
+1. 加载 `trellis-before-dev` skill，读取项目规范
+2. 读取 `{TASK_DIR}/prd.md`，然后读取存在时的 `design.md`，再读取存在时的 `implement.md`
+3. 查阅 `{TASK_DIR}/research/` 中的材料
+4. 按已经审核的产物实施代码
+5. 运行项目 lint 和 type-check
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-#### 2.2 Quality check `[required · repeatable]`
+#### 2.2 质量检查 `[required · repeatable]`
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-Spawn the check sub-agent:
+启动 check sub-agent：
 
-- **Agent type**: `trellis-check`
-- **Task description**: Review all code changes against specs and task artifacts; fix any findings directly; ensure lint and type-check pass
-- **Dispatch prompt guard**: The prompt MUST start with `Active task: <task path>`, then tell the spawned agent it is already the `trellis-check` sub-agent and must review/fix directly, not spawn another `trellis-check` / `trellis-implement`.
-- **DeepSeek Harness**: tell the child to load `trellis-agent-check` exactly once. If `trellis_wait` is available, use the default background mode, continue independent work, then wait once for that child id and consume its successful native settlement notice before Phase 3. Without `trellis_wait`, dispatch that child with `run_in_background: false`. Do not poll or sleep.
+- **Agent 类型**：`trellis-check`
+- **Task 描述**：根据 Spec 和 Task 产物审核所有代码改动；直接修复发现的问题；确保 lint 和 type-check 通过
+- **派发提示防护规则**：提示必须以 `Active task: <task path>` 开头，然后告诉已启动的 Agent，它已经是 `trellis-check` sub-agent，必须直接审核/修复，不要再启动 `trellis-check` / `trellis-implement`。
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-check`。若 `trellis_wait` 可用，使用默认后台模式，继续独立工作，然后在进入 Phase 3 前对该 child id 等待一次并消费其成功的原生完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发该 child。不得轮询或 sleep。
 
-The check agent's job:
-- Review code changes against specs
-- Review code changes against `prd.md`, `design.md` if present, and `implement.md` if present
-- Auto-fix issues it finds
-- Run lint and typecheck to verify
-- A required check that cannot run, is skipped, or exits non-zero is blocked/failed, never passed. Do not weaken or rewrite acceptance criteria to advance the workflow.
+检查 agent 的职责：
+- 根据 Spec 审核代码改动
+- 根据 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md` 审核代码改动
+- 自动修复发现的问题
+- 运行 lint 和 typecheck 进行验证
+- 必需 check 无法运行、被跳过或以非零退出时，必须标为阻塞/失败，不能标为通过。不得为了推进工作流而弱化或改写验收条件。
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [codex-inline, Kilo, Antigravity, Devin]
 
-Load the `trellis-check` skill and verify the code per its guidance:
-- Spec compliance
-- lint / type-check / tests
-- Cross-layer consistency (when changes span layers)
+加载 `trellis-check` skill，并按照其指南验证代码：
+- 是否符合 Spec
+- lint / type-check / test
+- 跨 layer 一致性（当改动跨越多个 layer 时）
 
-If issues are found → fix → re-check, until green.
+如果发现问题 → 修复 → 重新检查，直到全部通过。
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
-**Final pass (before Phase 3.4 commit)**: the last 2.2 of a task must run full-scope, not just on the latest implement chunk. List all affected packages with `python3 ./.trellis/scripts/get_context.py --mode packages`, then load each package's spec index Quality Check section. This catches cross-layer / multi-package issues a mid-iteration local 2.2 cannot.
+**最终检查（Phase 3.4 提交前）**：一个 Task 的最后一次 2.2 必须覆盖全部范围，而不只是最新的实现片段。使用 `python3 ./.trellis/scripts/get_context.py --mode packages` 列出所有受影响的 Package，再加载每个 Package 的 Spec 索引中 Quality Check 部分。这可以发现中途局部 2.2 遗漏的跨 Layer / 多 Package 问题。
 
-#### 2.3 Rollback `[on demand]`
+#### 2.3 回滚 `[on demand]`
 
-- `check` reveals a prd defect → return to Phase 1, fix `prd.md`, then redo 2.1
-- Implementation went wrong → revert code, redo 2.1
-- Need more research → research (same as Phase 1.2), write findings into `research/`
+- `check` 发现 PRD 缺陷 → 返回 Phase 1，修复 `prd.md`，然后重新执行 2.1
+- 实施方向错误 → 回退代码，重新执行 2.1
+- 需要更多研究 → 进行研究（同 Phase 1.2），并把发现写入 `research/`
 
 ---
 
-## Phase 3: Finish
+## Phase 3：收尾
 
-Goal: ensure code quality, capture lessons, record the work.
+目标：确保代码质量、沉淀经验并记录工作。
 
-#### 3.2 Debug retrospective `[on demand]`
+#### 3.2 调试复盘 `[on demand]`
 
-If this task involved repeated debugging (the same issue was fixed multiple times), load the `trellis-break-loop` skill to:
-- Classify the root cause
-- Explain why earlier fixes failed
-- Propose prevention
+如果此 Task 涉及反复调试（同一个问题修复了多次），加载 `trellis-break-loop` skill：
+- 对根因分类
+- 解释之前的修复为什么失败
+- 提出预防措施
 
-The goal is to capture debugging lessons so the same class of issue doesn't recur.
+目标是沉淀调试经验，避免同类问题再次发生。
 
-#### 3.3 Spec update `[required · once]`
+#### 3.3 更新 Spec `[required · once]`
 
-Load the `trellis-update-spec` skill and review whether this task produced new knowledge worth recording:
-- Newly discovered patterns or conventions
-- Pitfalls you hit
-- New technical decisions
+加载 `trellis-update-spec` skill，审核此 Task 是否产生了值得记录的新知识：
+- 新发现的模式或约定
+- 遇到的陷阱
+- 新的技术决策
 
-Update the docs under `.trellis/spec/` accordingly. Even if the conclusion is "nothing to update", walk through the judgment.
+相应更新 `.trellis/spec/` 下的文档。即使结论是“没有需要更新的内容”，也要完成这一判断过程。
 
-#### 3.4 Commit changes `[required · once]`
+#### 3.4 提交改动 `[required · once]`
 
-**Spec-sync preamble**: before drafting commits, ask: did this task fix a bug or surface non-obvious knowledge that should land in `.trellis/spec/` so future-you (or future-AI) doesn't repeat the mistake? If yes, return to Phase 3.3 first — spec writes belong in the same task's commit batch, not as a forgotten follow-up.
+**Spec 同步前置检查**：拟定 commit 前，先问：此 Task 是否修复了缺陷，或发现了应该写入 `.trellis/spec/` 的非显而易见知识，以免未来的自己（或 AI）重复犯错？如果是，先返回 Phase 3.3——Spec 改动应进入同一 Task 的 commit 批次，而不是被遗忘的后续事项。
 
-The AI drives a batched commit of this task's code changes so `/finish-work` can run cleanly afterwards. Goal: produce work commits FIRST, then bookkeeping (archive + journal) commits land after — never interleaved.
+AI 负责按批次 commit 此 Task 的代码改动，使 `/finish-work` 之后可以在干净的工作区运行。目标是先生成工作 commit，再生成记录管理（archive + journal）commit——不要交错。
 
-**Step-by-step**:
+**操作步骤**：
 
-1. **Inspect dirty state**:
+1. **检查未提交状态**：
    ```bash
    git status --porcelain
    ```
-   Snapshot every dirty path. If the working tree is clean, skip to 3.5.
+   记录每个未提交路径。如果工作树干净，跳到 3.5。
 
-2. **Learn commit style** from recent history (so drafted messages blend in):
+2. **从近期历史学习 commit 风格**（使拟定的提交信息与现有风格一致）：
    ```bash
    git log --oneline -5
    ```
-   Note the prefix convention (`feat:` / `fix:` / `chore:` / `docs:` ...), language (中文/English), and length style.
+   观察前缀约定（`feat:` / `fix:` / `chore:` / `docs:` 等）、语言（中文/英文）和长度风格。
 
-3. **Classify dirty files into two groups**:
-   - **AI-edited this session** — files you wrote/edited via Edit/Write/Bash tool calls in this session. You know what changed and why.
-   - **Unrecognized** — dirty files you did NOT touch this session (could be the user's manual edits, leftover WIP from a previous session, or unrelated work). Do NOT silently include these.
+3. **把未提交文件分成两组**：
+   - **本 session 由 AI 编辑** — 本 session 中通过 Edit/Write/Bash tool call 写入或编辑的文件。你知道改了什么以及原因。
+   - **无法识别** — 本 session 中你没有触碰的未提交文件（可能是用户手动修改、上个 session 遗留的 WIP，或不相关工作）。不要静默包含它们。
 
-4. **Draft a commit plan**. Group AI-edited files into logical commits (1 commit per coherent change unit, not 1 commit per file). Each entry: `<commit message>` + file list. List unrecognized files separately at the bottom.
+4. **拟定 commit 计划**。把 AI 编辑的文件按逻辑 commit 分组（每个一致的改动单元一个 commit，而不是每个文件一个 commit）。每项包含 `<commit message>` 和文件列表。最后单独列出无法识别的文件。
 
-5. **Present the plan once, ask for one-shot confirmation**. Format:
+5. **只展示一次 plan，并请求一次性确认**。格式：
    ```
-   Proposed commits (in order):
+   拟议的 commit（按顺序）：
      1. <message>
         - <file>
         - <file>
      2. <message>
         - <file>
 
-   Unrecognized dirty files (NOT in any commit — confirm include/exclude):
+   无法识别的未提交文件（不会加入任何 commit——请确认包含/排除）：
      - <file>
      - <file>
 
-   Reply 'ok' / '行' to execute. Reply with edits, or '我自己来' / 'manual' to abort.
+   回复 'ok' / '行' 执行。回复修改意见，或回复 '我自己来' / 'manual' 终止。
    ```
 
-6. **On confirmation**: run `git add <files>` + `git commit -m "<msg>"` for each batch in order. Do not amend. Do not push.
+6. **确认后**：按顺序对每个批次运行 `git add <files>` + `git commit -m "<msg>"`。不要 amend。不要 push。
 
-7. **On rejection** (user replies "不行" / "我自己来" / "manual" / any pushback on the plan): stop. Do not attempt a second plan. The user will commit by hand; you skip ahead to 3.5 once they confirm.
+7. **拒绝后**（用户回复“不行” / “我自己来” / “manual”，或对 plan 有任何异议）：停止。不要尝试第二份 plan。用户将手动 commit；他们确认后，跳到 3.5。
 
-**Rules**:
-- No `git commit --amend` anywhere — three-stage three-commit flow (work commits → archive commit → journal commit).
-- Never push to remote in this step.
-- If the user wants different message wording but accepts the file grouping, edit the message and re-confirm once — but if they reject the grouping, exit to manual mode.
-- The batched plan is one prompt; do not prompt per commit.
+**规则**：
+- 任何地方都不能使用 `git commit --amend`——遵守三阶段三 commit 流程（工作 commit → archive commit → journal commit）。
+- 此 Step 不得 push 到 remote。
+- 如果用户只想修改提交信息措辞，但接受文件分组，则修改提交信息并再确认一次；如果他们拒绝分组，则进入手动模式。
+- 批次计划只询问一次；不要对每个 commit 分别询问。
 
-#### 3.5 Wrap-up reminder
+#### 3.5 收尾提醒
 
-After the above, remind the user they can run `/finish-work` to wrap up (archive the task, record the session).
+完成上述步骤后，提醒用户可以运行 `/finish-work` 进行收尾（归档 Task、记录 session）。
 
 ---
 
-## Customizing Trellis (for forks)
+## 自定义 Trellis（适用于 fork）
 
-This section is for developers who want to modify the Trellis workflow itself. All customization is done by editing this file; the scripts are parsers only.
+本节面向希望修改 Trellis 工作流本身的开发者。所有自定义都通过编辑此文件完成；脚本只负责解析。
 
-### Changing what a step means
+### 修改 Step 的含义
 
-Edit the corresponding step's walkthrough body in the Phase 1 / 2 / 3 sections above. Critical invariants:
-- No active task must triage first and ask for task-creation consent before creating a Trellis task.
-- Planning must distinguish lightweight PRD-only tasks from complex tasks that require `prd.md`, `design.md`, and `implement.md` before start.
-- Every required execution path must keep the Phase 3.4 commit reminder reachable before `/trellis:finish-work`.
+编辑上方 Phase 1 / 2 / 3 中相应 Step 的工作流详解。关键不变量：
+- 没有 active Task 时，必须先分类，并在创建 Trellis Task 前取得创建 Task 的同意。
+- 规划必须区分仅有 PRD 的轻量 Task 和复杂 Task；复杂 Task 在 start 前需要 `prd.md`、`design.md` 和 `implement.md`。
+- 每条必做执行路径都必须确保 Phase 3.4 commit 提醒在 `/trellis:finish-work` 前可达。
 
-All tag blocks live in the `## Phase Index` section above, immediately after each phase summary:
+所有标记块都位于上方 `## Phase Index` 区域中，并紧跟在各 Phase 摘要之后：
 
-| Scope | Corresponding tag |
+| 范围 | 对应 tag |
 |---|---|
-| No active task (before Phase 1) | `[workflow-state:no_task]` (after the Phase Index ASCII art) |
-| All of Phase 1 (task created → ready for implementation) | `[workflow-state:planning]` (after Phase 1 summary) |
-| Codex inline Phase 1 | `[workflow-state:planning-inline]` |
-| Phase 2 + Phase 3.2–3.4 (implementation + check + wrap-up) | `[workflow-state:in_progress]` (after Phase 2 summary) |
-| Codex inline Phase 2 + Phase 3.2–3.4 | `[workflow-state:in_progress-inline]` |
-| After Phase 3.5 (archived) | `[workflow-state:completed]` (after Phase 3 summary; **currently DEAD**) |
+| 没有 active Task（Phase 1 之前） | `[workflow-state:no_task]`（位于阶段索引 ASCII 图后） |
+| active Task 记录无法读取 | `[workflow-state:task_error]`（继续前修复现有 Task） |
+| 整个 Phase 1（Task 已创建 → 可以实施） | `[workflow-state:planning]`（位于 Phase 1 摘要后） |
+| Codex inline 的 Phase 1 | `[workflow-state:planning-inline]` |
+| Phase 2 + Phase 3.2–3.4（实施 + 检查 + 收尾） | `[workflow-state:in_progress]`（位于 Phase 2 摘要后） |
+| Codex inline 的 Phase 2 + Phase 3.2–3.4 | `[workflow-state:in_progress-inline]` |
+| Phase 3.5 之后（已归档） | `[workflow-state:completed]`（位于 Phase 3 摘要后；**当前不可达**） |
 
-### Changing the per-turn prompt text
+### 修改每轮 prompt 文本
 
-Directly edit the body of the corresponding `[workflow-state:STATUS]` block. After editing, run `trellis update` (if you're a template maintainer) or restart your AI session (if you're customizing your own project) — no script changes required.
+直接编辑相应 `[workflow-state:STATUS]` 标记块的正文。编辑后，运行 `trellis update`（如果你是模板维护者），或重启 AI session（如果你在自定义自己的项目）——不需要修改脚本。
 
-### Adding a custom status
+### 添加自定义 status
 
-Add a new block:
+添加一个新 block：
 
 ```
 [workflow-state:my-status]
-your per-turn prompt text
+你的每轮 prompt 文本
 [/workflow-state:my-status]
 ```
 
-Constraints:
-- STATUS charset: `[A-Za-z0-9_-]+` (underscores and hyphens allowed, e.g. `in-review`, `blocked-by-team`)
-- A lifecycle hook must write `task.json.status` to your custom value, otherwise the tag is never read
-- Lifecycle hooks live in `task.json.hooks.after_*` and bind to one of `after_create / after_start / after_finish / after_archive`
+约束：
+- STATUS 字符集：`[A-Za-z0-9_-]+`（允许下划线和连字符，例如 `in-review`、`blocked-by-team`）
+- lifecycle hook 必须把 `task.json.status` 写为你的自定义值，否则该标记永远不会被读取
+- lifecycle hook 位于 `task.json.hooks.after_*`，并绑定到 `after_create / after_start / after_finish / after_archive` 之一
 
-### Adding a lifecycle hook
+### 添加 lifecycle hook
 
-Add a `hooks` field to your `task.json`:
+在 `task.json` 中添加 `hooks` field：
 
 ```json
 {
   "hooks": {
     "after_finish": [
-      "your-script-or-command-here"
+      "你的脚本或命令"
     ]
   }
 }
 ```
 
-Supported events: `after_create / after_start / after_finish / after_archive`. Note that `after_finish` ≠ a status change (it only clears the active-task pointer); use `after_archive` for "task is done" notifications.
+支持的事件：`after_create / after_start / after_finish / after_archive`。请注意，`after_finish` ≠ status 变化（它只清除 active-task 指针）；“Task 已完成”通知应使用 `after_archive`。
 
-### Full contract
+### 完整契约
 
-For the workflow state machine's runtime contract, the locations of all status writers, pseudo-statuses (`no_task` / `stale_<source_type>`), the hook reachability matrix, and other deep details, see:
+关于工作流状态机的 runtime 契约、所有 status 写入器的位置、伪 status（`no_task` / `stale_<source_type>`）、hook 可达性矩阵和其他深入细节，请参阅：
 
-- `.trellis/spec/cli/backend/workflow-state-contract.md` — runtime contract + writer table + test invariants
-- `.trellis/scripts/inject-workflow-state.py` — actual parser (reads workflow.md only, no embedded text)
+- `.trellis/spec/cli/backend/workflow-state-contract.md` — runtime 契约 + 写入器表 + 测试不变量
+- `.trellis/scripts/inject-workflow-state.py` — 实际解析器（只读取 workflow.md，不内置文本）
 
 <!-- prd-contract:START -->
-## PRD Contract
+## PRD 合同
 
-Final `prd.md` sections are `Goal`, `Requirements`, and `User-visible Outcomes` in that order. Goals are ordered lists; Requirements use actual change-type groups with `R1/R1.1` IDs; User-visible Outcomes use `O1` checklists mapped to requirement IDs. Technical design (technical requirements, algorithms, data contracts, compatibility, rollout, rollback) belongs in `design.md`; ordered execution (ordered checklist, commands, test execution) belongs in `implement.md`; source diagnosis (source diagnosis, file:line evidence, investigation facts) belongs in `research/`.
+最终 `prd.md` 的固定章节依次为 目标（`Goal`）、需求（`Requirements`）和 用户可见结果（`User-visible Outcomes`）。目标使用有序列表；需求按实际变更类型使用 `R1/R1.1` 编号；用户可见结果使用 `O1` 检查清单并映射需求编号。技术设计进入 `design.md`；有序执行进入 `implement.md`；源码诊断进入 `research/`。
 
-Use `task.py set-planning-profile <task> ...` to answer all seven profile questions at once: all `false` derives `lightweight`, any `true` derives `complex`, and unresolved answers derive `pending` and block `start`. Complex tasks require `design.md` and `implement.md`.
+使用 `task.py set-planning-profile <task> ...` 一次回答七项画像：全部为 `false` 推导为 `lightweight`，任一为 `true` 推导为 `complex`，未决则为 `pending` 并禁止 `start`。复杂 Task 必须有 `design.md` 和 `implement.md`。
 
-UI work uses `--meta ui=true` and the standard `prototype/manifest.json`; User-visible Outcomes must show the prototype entry, preview, status, and digest. Inspect current state with `task.py prototype-status <task>`, then record approval and synchronize the PRD with `task.py approve-prototype <task> <approval-evidence>`; `task.py start` is a hard gate.
+用户界面工作使用 `--meta ui=true` 和标准 `prototype/manifest.json`；PRD 的“用户可见结果”必须展示原型入口、预览、状态和摘要。使用 `task.py prototype-status <task>` 查看当前状态，用户查看最新原型后运行 `task.py approve-prototype <task> <approval-evidence>` 记录批准并同步 PRD；`task.py start` 执行硬门禁。
 
-Diagrams are normally optional. When `interaction_change=true`, put one in User-visible Outcomes and identify the changed flow with Add/Change/Remove text, `classDef changed`, and red `linkStyle` (`stroke:#dc2626`).
+流程图通常可选；仅当 `interaction_change=true` 时必须放在“用户可见结果”中，并用“新增/修改/删除”文字、`classDef changed` 和红色 `linkStyle`（`stroke:#dc2626`）突出变化流程。
 
-When `data_model_change=true`, `design.md` must include the data model, executable `DDL`, table and every-field comments, constraints, migration, and rollback; an `ER` diagram is optional.
+当 `data_model_change=true` 时，`design.md` 必须包含数据模型、正式 `DDL`、表与全部字段备注、约束、迁移和回滚；`ER` 图可选。
 <!-- prd-contract:END -->

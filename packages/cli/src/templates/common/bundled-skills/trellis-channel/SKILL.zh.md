@@ -48,7 +48,7 @@ trellis channel context list <board> --scope global --thread <thread>
 - `--as` 视命令而定，是发言者或 worker handle。多人或多会话时用明确、稳定的名称。
 - `--scope project`（默认）操作当前 cwd 的项目桶；`--scope global` 操作共享的 `__global__` 桶。请主动选择 scope：没有传 `--scope global` 时，项目列表看不到全局 board。
 - brainstorm 应进行多轮压力测试。一次回答加一次确认是 review，不是 brainstorm。
-- **调度器等待模式**：完成信号使用 Trellis 产生的 `--kind done` / `--kind turn_finished`，不要使用用户 `--tag`。CLI 帮助可能把 `phase_done` / `question` 作为 `--tag` 示例，但只有 `interrupt` 是具有硬编码 Trellis 行为的保留 tag；其余只是透明用户标签。依赖 worker 运行 `send --tag <my_signal>` 不可靠，LLM 常把 tag 字符串写到正文里而不执行 CLI。请见 `references/command-reference.md` 的“tag 与 kind”。
+- **调度器等待模式**：完成信号使用 Trellis 产生的 `--kind done` / `--kind turn_finished`，不要使用不存在的用户 `--tag`。`--kind` 只能过滤 Trellis 定义的事件类型；`channel interrupt` 产生 `interrupt_requested`，并在实际尝试中断后产生 `interrupted`。依赖 worker 发送自定义信号不可靠，LLM 写入正文的字符串只是 `message` 事件文本，不能由 `wait` 过滤。请见 `references/command-reference.md` 的“tag 与 kind”。
 - 论坛通道采用事件溯源。不要先解析 `events.jsonl`；使用 `forum`、`thread`、`messages --thread` 和 `context list`。
 - `@mindfoldhq/trellis-core` 负责可复用的 channel/thread 状态、事件追加、seq 分配、上下文/标题投影、reducer 与任务辅助；CLI 负责 flags、终端渲染、提示、worker 生命周期和进程退出。
 

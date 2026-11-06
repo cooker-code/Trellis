@@ -55,7 +55,7 @@ trellis mem projects
 
 ## Caveats
 
-- **OpenCode adapter is a stub on `0.6.0-beta.*`.** When `--platform` resolves to OpenCode (or `all` and OpenCode would be included), `mem` prints a one-line "reader unavailable" notice and continues with the other platforms. Don't promise OpenCode coverage in your reply until the adapter ships.
+- **OpenCode is supported by a local read-only SQLite adapter.** It reads OpenCode 1.2+ `~/.local/share/opencode/opencode.db` for list, search, context, and extract. `--include-children` merges OpenCode child-agent sessions for search/context. OpenCode cannot slice on Trellis task boundaries: `--phase` warns and returns complete dialogue (equivalent to `all`), so do not attribute phase-filtered output to OpenCode.
 - **`--platform devin` is Cognition Devin CLI** (`~/.local/share/devin/cli/sessions.db`). It is not `trellis init --devin` (Devin Desktop / Cascade) and not Factory Droid.
 - **`--phase` slicing depends on `task.py create` / `task.py start` invocations appearing in the recorded bash calls of the session.** Sessions where the user ran `task.py` from a different terminal — outside the recorded AI loop — will not have phase boundaries. `--phase all` is the safe fallback.
 - **`mem` indexes platform JSONL files directly.** If the user has cleared their Claude / Codex / Pi session storage, `mem` cannot recover what is no longer on disk.

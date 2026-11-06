@@ -55,7 +55,7 @@ trellis mem projects
 
 ## 注意事项
 
-- **OpenCode adapter 在 `0.6.0-beta.*` 中是 stub。** 当 `--platform` 解析为 OpenCode（或 `all` 包含 OpenCode）时，`mem` 会输出一行“reader unavailable”提示，仍会继续其他平台。适配器发布前，不要承诺 OpenCode 覆盖。
+- **OpenCode 已由本地只读 SQLite adapter 支持。** 它读取 OpenCode 1.2+ 的 `~/.local/share/opencode/opencode.db`，可用于 list、search、context 和 extract；`--include-children` 可在 search/context 中合并 OpenCode 子 agent 会话。OpenCode 不支持基于 Trellis task 边界的 `--phase` 切分：指定该参数时 CLI 会警告并返回完整会话（等同 `all`），不要把 phase 过滤结果归因于 OpenCode。
 - **`--platform devin` 是 Cognition Devin CLI**（`~/.local/share/devin/cli/sessions.db`），不是 `trellis init --devin`（Devin Desktop / Cascade），也不是 Factory Droid。
 - **`--phase` 切分依赖会话记录的 bash 调用中出现 `task.py create` / `task.py start`。** 若用户在其他终端而非记录的 AI 循环中运行 `task.py`，就没有阶段边界；此时 `--phase all` 是安全回退。
 - **`mem` 直接索引平台 JSONL 文件。** 用户若已清除 Claude / Codex / Pi 会话存储，`mem` 无法恢复已经不在磁盘上的内容。

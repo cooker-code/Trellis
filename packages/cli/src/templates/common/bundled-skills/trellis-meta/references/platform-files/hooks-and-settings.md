@@ -12,6 +12,14 @@ settings/config files usually register:
 - shell/session bridge: lets shell commands see the same Trellis session identity.
 - platform plugin or extension entry points.
 
+`.trellis/config.yaml` also carries project-level task lifecycle hooks
+(`hooks.after_create` / `after_start` / `after_finish` / `after_archive`),
+journal shape (`session_commit_message` / `max_journal_lines` /
+`session_auto_commit`), channel worker guard
+(`channel.worker_guard.idle_timeout` / `max_live_workers`), Codex dispatch
+mode (`codex.dispatch_mode: inline | sub-agent`), and the spec registry
+(`registry.spec.source` + `registry.spec.template`).
+
 Common files:
 
 | Platform | settings/config |

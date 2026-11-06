@@ -12,6 +12,8 @@
 - shell/会话桥：让 shell commands 查看相同的 Trellis 会话身份。
 - 平台插件或扩展入口点。
 
+`.trellis/config.yaml` 还承载项目级 task lifecycle hooks（`hooks.after_create` / `after_start` / `after_finish` / `after_archive`）、journal 形状（`session_commit_message` / `max_journal_lines` / `session_auto_commit`）、channel worker guard（`channel.worker_guard.idle_timeout` / `max_live_workers`）、Codex 派发模式（`codex.dispatch_mode: inline | sub-agent`）及 spec registry（`registry.spec.source` + `registry.spec.template`）。
+
 常用文件：
 
 | 平台 | 设置/配置 |
@@ -61,6 +63,7 @@ Reasonix 是拉取式平台，其 agent 文件包含启动后读取上下文的 
 2. **首先确认平台事件名称**。不同的平台对 SessionStart、UserPromptSubmit、AgentSpawn、shell 执行和类似事件使用不同的名称。
 3. **挂钩读取本地 `.trellis/`，而不是上游源**。用户项目中的 `.trellis/scripts/` 和 `.trellis/workflow.md` 是默认目标。
 4. **错误必须是可见的**。挂钩失败应该告诉用户什么没有注入，而不是默默地留下 AI 没有上下文。
+5. **不要跨平台照搬 hooks**。先确认平台支持对应事件；缺少 hook 不表示应复制另一平台的文件。
 
 ## 故障排除路径
 

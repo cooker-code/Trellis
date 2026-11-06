@@ -66,9 +66,20 @@ function managedBlock(kind, locale) {
   return `${start}\n## ${title}\n\n${summary}\n\n${profile}\n\n${ui}\n\n${diagramRule}\n\n${database}${kind === "brainstorm" ? `\n\n${diagram}` : ""}\n${end}\n`;
 }
 
+function rootWorkflowLocale() {
+  const configPath = path.join(root, ".trellis/config.yaml");
+  if (!fs.existsSync(configPath)) return "en";
+  const config = fs.readFileSync(configPath, "utf8");
+  // Match the supported, top-level scalar forms accepted by the CLI locale
+  // resolver: bare or quoted `zh`, optionally followed by an inline comment.
+  return /^language\s*:\s*(?:zh|["']zh["'])\s*(?:#.*)?$/im.test(config)
+    ? "zh"
+    : "en";
+}
+
 const targets = [
   ["packages/cli/src/templates/trellis/workflow.md", "workflow", "en"],
-  [".trellis/workflow.md", "workflow", "en"],
+  [".trellis/workflow.md", "workflow", rootWorkflowLocale()],
   ["packages/cli/src/templates/trellis/workflow.zh.md", "workflow", "zh"],
   ["packages/cli/src/templates/common/skills/brainstorm.md", "brainstorm", "en"],
   ["packages/cli/src/templates/common/skills/brainstorm.zh.md", "brainstorm", "zh"],

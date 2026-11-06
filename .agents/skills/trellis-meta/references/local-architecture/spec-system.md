@@ -1,10 +1,10 @@
-# Local Spec System
+# 本地规格系统
 
-`.trellis/spec/` is the user's project-specific engineering spec library. Trellis is not about making AI memorize conventions; it injects relevant specs or requires the AI to read them at the right time.
+`.trellis/spec/` 是用户项目特定的工程spec 库。 Trellis 并不是让 AI 记住约定；它注入相关的 specs 或需要 AI 在正确的时间读取它们。
 
-## Directory Model
+## 目录模型
 
-A common single-repository structure:
+常见的单一存储库结构：
 
 ```text
 .trellis/spec/
@@ -19,7 +19,7 @@ A common single-repository structure:
     └── ...
 ```
 
-A common monorepo structure:
+常见的 monorepo 结构：
 
 ```text
 .trellis/spec/
@@ -39,11 +39,11 @@ A common monorepo structure:
     └── ...
 ```
 
-`index.md` is the entry point for each layer. It should list the Pre-Development Checklist and Quality Check. Specific guidelines live in other Markdown files in the same directory.
+`index.md` 是每层的入口点。它应该列出开发前检查表和质量检查。具体指南位于同一目录中的其他 Markdown 文件中。
 
-## Package Configuration
+## 封装配置
 
-`.trellis/config.yaml` can declare packages:
+`.trellis/config.yaml` 可以声明包：
 
 ```yaml
 packages:
@@ -55,48 +55,48 @@ packages:
 default_package: cli
 ```
 
-The AI can run:
+AI 可以运行：
 
 ```bash
 python3 ./.trellis/scripts/get_context.py --mode packages
 ```
 
-This command lists packages and spec layers for the current project. Use this output as the reference when configuring context JSONL.
+此 command 列出了当前项目的包和 spec 层。配置上下文 JSONL 时，请使用此输出作为参考。
 
-## How Specs Enter Tasks
+## 规格如何输入任务
 
-Before a task enters implementation, planning may write relevant specs into `implement.jsonl` / `check.jsonl` when the task needs spec or research context beyond the task artifacts:
+在 task 进入实施之前，当 task 需要 spec 或超出 task 的研究背景时，规划可能会将相关 specs 写入 `implement.jsonl` / `check.jsonl` 中文物：
 
 ```jsonl
 {"file": ".trellis/spec/cli/backend/index.md", "reason": "CLI backend conventions"}
 {"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "Test expectations"}
 ```
 
-Sub-agents or platform preludes read these JSONL files and load the referenced specs. On platforms without sub-agent support, the AI should read the relevant specs directly according to the workflow.
+子agents或平台前奏读取这些JSONL文件并加载引用的specs。在不支持子agent的平台上，AI应根据workflow直接读取相关的specs。
 
-## What Specs Should Contain
+## 规格应包含哪些内容
 
-Specs should contain executable engineering conventions for the project, not generic best practices:
+规范应包含项目的可执行工程约定，而不是通用的最佳实践：
 
-- Where files should live.
-- How error handling should be expressed.
-- Input/output contracts for APIs, hooks, and commands.
-- Patterns that are forbidden.
-- Cases that require tests.
-- Project-specific pitfalls and how to avoid them.
+- 文件应该存放的地方。
+- 应如何表达错误处理。
+- API、hooks 和 commands 的输入/输出合约。
+- 禁止的图案。
+- 需要测试的情况。
+- 项目特定的陷阱以及如何避免它们。
 
-When the AI learns a new rule during implementation or debugging, it should update `.trellis/spec/` rather than only summarizing it in chat.
+当 AI 在实现或调试过程中学习到新规则时，它应该更新 `.trellis/spec/` 而不是仅仅在聊天中总结它。
 
-## Local Customization Points
+## 本地定制点
 
-| Need | Edit location |
+| 需要 | 编辑位置 |
 | --- | --- |
-| Add a new spec layer | `.trellis/spec/<package>/<layer>/index.md` and corresponding guideline files. |
-| Change monorepo spec mapping | `packages` / `default_package` / `spec_scope` in `.trellis/config.yaml`. |
-| Change which specs AI reads before implementation | The task's `implement.jsonl`. |
-| Change which specs AI reads during checking | The task's `check.jsonl`. |
-| Change when specs should be updated | Phase 3.3 in `.trellis/workflow.md` and the `trellis-update-spec` skill. |
+| 添加新的 spec 层 | `.trellis/spec/<package>/<layer>/index.md` 和相应的指南文件。 |
+| 更改 monorepo spec 映射 | `packages` / `default_package` / `spec_scope` 在 `.trellis/config.yaml` 中。 |
+| 更改 specs AI 在实施前读取的内容 | task 的 `implement.jsonl`。 |
+| 更改检查期间读取的 specs AI | task 的 `check.jsonl`。 |
+| 更改 specs 应更新的时间 | `.trellis/workflow.md` 和 `trellis-update-spec` skill 中的阶段 3.3。 |
 
-## Boundaries
+## 边界
 
-`.trellis/spec/` is the user's project specification, not a permanent copy of Trellis built-in templates. The AI should encourage the user to update it according to the actual project code instead of treating Trellis default templates as immutable documents.
+`.trellis/spec/` 是用户的项目规范，而不是 Trellis 内置模板的永久副本。 AI 应鼓励用户根据实际项目代码进行更新，而不是将 Trellis 默认模板视为不可变文档。

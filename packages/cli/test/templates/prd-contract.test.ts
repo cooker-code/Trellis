@@ -15,7 +15,7 @@ const checker = path.join(
 );
 const temporaryRoots: string[] = [];
 
-function copyContractFixture(): string {
+function copyContractFixture(language: "en" | "zh" = "en"): string {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-prd-contract-"));
   temporaryRoots.push(root);
   for (const source of ["packages", ".trellis"]) {
@@ -25,6 +25,22 @@ function copyContractFixture(): string {
         !name.includes("node_modules") && !name.includes("dist"),
     });
   }
+  const configPath = path.join(root, ".trellis/config.yaml");
+  const config = fs.readFileSync(configPath, "utf8");
+  fs.writeFileSync(
+    configPath,
+    config.replace(/^language:\s*(?:en|zh)\s*$/m, `language: ${language}`),
+    "utf8",
+  );
+  fs.copyFileSync(
+    path.join(
+      root,
+      language === "zh"
+        ? "packages/cli/src/templates/trellis/workflow.zh.md"
+        : "packages/cli/src/templates/trellis/workflow.md",
+    ),
+    path.join(root, ".trellis/workflow.md"),
+  );
   return root;
 }
 
@@ -110,8 +126,24 @@ afterEach(() => {
 });
 
 describe("PRD contract checker", () => {
-  it("accepts the generated contract blocks", () => {
-    expect(() => check(copyContractFixture())).not.toThrow();
+  it.each(["en", "zh"] as const)(
+    "accepts the generated %s root workflow contract block",
+    (language) => {
+      expect(() => check(copyContractFixture(language))).not.toThrow();
+    },
+  );
+
+  it("accepts a quoted Chinese language setting for the root workflow", () => {
+    const root = copyContractFixture("zh");
+    const configPath = path.join(root, ".trellis/config.yaml");
+    fs.writeFileSync(
+      configPath,
+      fs
+        .readFileSync(configPath, "utf8")
+        .replace("language: zh", 'language: "zh" # project locale'),
+      "utf8",
+    );
+    expect(() => check(root)).not.toThrow();
   });
 
   it.each([
@@ -171,6 +203,15 @@ describe("PRD contract checker", () => {
     ],
   ])("rejects %s drift", (_name, relativePath, from, to) => {
     expectRejected(copyContractFixture(), relativePath, from, to);
+  });
+
+  it("rejects drift in the localized root PRD contract block", () => {
+    expectRejected(
+      copyContractFixture("zh"),
+      ".trellis/workflow.md",
+      "目标使用有序列表",
+      "目标使用未编号列表",
+    );
   });
 
   it.each([

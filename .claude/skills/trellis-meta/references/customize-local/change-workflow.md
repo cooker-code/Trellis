@@ -1,35 +1,35 @@
-# Change Local Workflow
+# 改变本地工作流程
 
-When the user wants to change Trellis phases, next-action hints, whether to create tasks, whether to use sub-agents, or when to check/wrap up, edit `.trellis/workflow.md` first.
+当用户想要更改 Trellis 阶段、下一步操作提示、是否创建 tasks、是否使用子 agents 或何时检查/总结时，请先编辑 `.trellis/workflow.md`。
 
-## Read These Files First
+## 首先阅读这些文件
 
 1. `.trellis/workflow.md`
-2. Entry files for the current platform, such as skills/commands/prompts/workflows
-3. The current task's `task.json` and `prd.md`
+2. 当前平台的入口文件，如skills/commands/prompts/workflows
+3. 当前 task 的 `task.json` 和 `prd.md`
 
-## Common Needs And Edit Points
+## 常见需求及编辑要点
 
-| Need | Edit point |
+| 需要 | 编辑点 |
 | --- | --- |
-| Change phase names or phase order | `Phase Index` and the corresponding Phase sections. |
-| Change whether to create a task when there is no task | `[workflow-state:no_task]` state block. |
-| Change the next step during planning | Phase 1 and `[workflow-state:planning]`. |
-| Change whether an agent is required during in_progress | Phase 2 and `[workflow-state:in_progress]`. |
-| Change wrap-up after completion | Phase 3 and `[workflow-state:completed]`. |
-| Change which skill a user intent triggers | `Skill Routing` table. |
+| 更改阶段名称或顺序 | `Phase Index` 和对应的阶段章节。 |
+| 更改没有task时是否创建task | `[workflow-state:no_task]` 状态块。 |
+| 在计划期间更改下一步 | 第 1 阶段和 `[workflow-state:planning]`。 |
+| 更改 in_progress 期间是否需要 agent | 第 2 阶段和 `[workflow-state:in_progress]`。 |
+| 完成后更改总结 | 第 3 阶段和 `[workflow-state:completed]`。 |
+| 更改用户意图触发的 skill | `Skill Routing` 表。 |
 
-## Modification Steps
+## 修改步骤
 
-1. Find the relevant section in `.trellis/workflow.md`.
-2. When changing rules, keep explicit trigger conditions and next actions.
-3. If adding or renaming a skill/agent, synchronize the corresponding files in platform directories.
-4. Workflow-state changes only need an edit to the `[workflow-state:STATUS]` block in `.trellis/workflow.md`. The hook is parser-only — it reads whatever you put in the block. Keep the opening and closing tags' STATUS strings identical (`[workflow-state:foo]…[/workflow-state:foo]`); mismatched STATUS pairs are silently dropped.
-5. Make the AI reread `.trellis/workflow.md`; do not keep using rules from the old conversation.
+1. 在 `.trellis/workflow.md` 中查找相关部分。
+2. 更改规则时，请保留明确的触发条件和下一步操作。
+3. 如果添加或重命名skill/agent，请同步平台目录中的相应文件。
+4. 工作流程状态更改只需要编辑 `.trellis/workflow.md` 中的 `[workflow-state:STATUS]` 块。 hook 仅供解析器使用——它读取您放入块中的任何内容。保持开始和结束标签的 STATUS 字符串相同 (`[workflow-state:foo]…[/workflow-state:foo]`)；不匹配的 STATUS 对会被默默丢弃。
+5. 使 AI 重读 `.trellis/workflow.md`；不要继续使用旧对话中的规则。
 
-## Example: Relax Task Creation Requirements
+## 示例：放宽任务创建要求
 
-To change when task creation can be skipped, usually edit `[workflow-state:no_task]`:
+要更改何时可以跳过 task 创建，通常编辑 `[workflow-state:no_task]`：
 
 ```md
 [workflow-state:no_task]
@@ -37,29 +37,29 @@ Task is not required when the answer is a one-reply explanation, no files are ch
 [/workflow-state:no_task]
 ```
 
-If the formal Phase 1 flow also needs to change, synchronize the Phase 1 section.
+如果正式的第一阶段流程也需要改变，则同步第一阶段部分。
 
-## Example: One Platform Does Not Use Sub-Agents
+## 示例：一个平台不使用子代理
 
-If the user wants only one platform to avoid sub-agents, first confirm whether that platform has a separate group in the workflow. Then change Phase 2 routing for that platform group instead of deleting all `trellis-implement` / `trellis-check` instructions across platforms.
+如果用户只希望一个平台避免子agents，请首先确认该平台在workflow中是否有单独的组。然后更改该平台组的第 2 阶段路由，而不是跨平台删除所有 `trellis-implement` / `trellis-check` 指令。
 
-## `/trellis:continue` Route Table
+## `/trellis:continue` 路由表
 
-`/trellis:continue` resumes a task by deciding which phase step to load next. The decision combines `task.json.status` with the presence of artifacts inside the task directory. The mapping is fixed in the command itself; forks that add custom statuses must extend both the workflow.md tag block and this table.
+`/trellis:continue` 通过判断下一步应加载哪个阶段步骤来恢复 task。该判断会结合 `task.json.status` 与 task 目录中已有的产物。映射固定在 command 本身中；添加自定义状态的分支时，必须同时扩展 workflow.md 标记块和此表。
 
-| `status` | Artifact state | Resume at |
+| `status` | 产物状态 | 恢复位置 |
 | --- | --- | --- |
-| `planning` | `prd.md` missing | Phase 1.1 (load `trellis-brainstorm`) |
-| `planning` | lightweight task with `prd.md` complete | ask for start review, then run `task.py start` |
-| `planning` | complex task missing `design.md` or `implement.md` | complete missing planning artifacts |
-| `planning` | complex task has `prd.md`, `design.md`, and `implement.md` | ask for start review, then run `task.py start` |
-| `in_progress` | no implementation in conversation history | Phase 2.1 (`trellis-implement`) |
-| `in_progress` | implementation done, no `trellis-check` run | Phase 2.2 (`trellis-check`) |
-| `in_progress` | check passed | Phase 3.3 (spec update) → 3.4 (commit) |
-| `completed` | task is still in active tree | Phase 3.5 (run `/trellis:finish-work` to archive) |
+| `planning` | `prd.md` 缺失 | 阶段 1.1（加载 `trellis-brainstorm`） |
+| `planning` | 轻量级 task 与 `prd.md` 完整 | 要求开始审核，然后运行 ​​`task.py start` |
+| `planning` | 复杂 task 缺少 `design.md` 或 `implement.md` | 补齐缺失的规划产物 |
+| `planning` | 复杂 task 具有 `prd.md`、`design.md` 和 `implement.md` | 要求开始审核，然后运行 ​​`task.py start` |
+| `in_progress` | 对话历史记录中没有实施 | 阶段 2.1 (`trellis-implement`) |
+| `in_progress` | 实施完成，没有 `trellis-check` 运行 | 阶段 2.2 (`trellis-check`) |
+| `in_progress` | 检查通过 | 阶段 3.1（验证质量 + spec 更新） |
+| `completed` | task 仍在活动树中 | 阶段 3.5（运行 `/trellis:finish-work` 进行归档） |
 
-When you add a custom status (e.g. `in-review`), add a `[workflow-state:in-review]` block in `.trellis/workflow.md` for the per-turn breadcrumb AND extend this route table — usually by editing the `/trellis:continue` command file (`.{platform}/commands/trellis/continue.md` or equivalent) to add a row that decides where to resume from. Without the route entry, `/trellis:continue` will fall through to a default branch and the user will not land on the step you intended.
+添加自定义状态（例如 `in-review`）时，请在 `.trellis/workflow.md` 中为每轮面包屑添加 `[workflow-state:in-review]` 块，并扩展此路由表 - 通常通过编辑 `/trellis:continue` command 文件（`.{platform}/commands/trellis/continue.md` 或等效项）添加决定从何处恢复的行。如果没有路由条目，`/trellis:continue` 将进入默认分支，用户将不会到达您想要的步骤。
 
-## Notes
+## 笔记
 
-`.trellis/workflow.md` is the local project workflow, not an immutable template. The user can adapt it to team habits. After editing it, platform entry files may still contain old descriptions, so inspect them too.
+`.trellis/workflow.md` 是本地项目 workflow，不是不可变的模板。用户可以根据团队习惯进行调整。编辑后，平台条目文件可能仍包含旧的描述，因此也要检查它们。

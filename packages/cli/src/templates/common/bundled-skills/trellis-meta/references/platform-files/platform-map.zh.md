@@ -10,7 +10,7 @@
 | Cursor | `--cursor` | `.cursor/` | `.cursor/skills/` | `.cursor/agents/` | `.cursor/hooks.json` + `.cursor/hooks/` |
 | OpenCode | `--opencode` | `.opencode/` | `.opencode/skills/` | `.opencode/agents/` | `.opencode/plugins/` |
 | Codex | `--codex` | `.codex/` | `.agents/skills/` | `.codex/agents/` | `.codex/hooks/` + `.codex/hooks.json` |
-| 公斤 | `--kilo` | `.kilocode/` | `.kilocode/skills/` | 通常没有 | `.kilocode/workflows/` |
+| Kilo | `--kilo` | `.kilocode/` | `.kilocode/skills/` | 通常没有 | `.kilocode/workflows/` |
 | Kiro | `--kiro` | `.kiro/` | `.kiro/skills/` | `.kiro/agents/` | `.kiro/hooks/` |
 | Gemini CLI | `--gemini` | `.gemini/` | `.agents/skills/` | `.gemini/agents/` | `.gemini/settings.json` + `.gemini/hooks/` |
 | Antigravity | `--antigravity` | `.agent/` | `.agent/skills/` | 通常没有 | `.agent/workflows/` |
@@ -22,10 +22,10 @@
 | Pi Agent | `--pi` | `.pi/` | `.agents/skills/` | `.pi/agents/` | `.pi/extensions/trellis/`（原生 `trellis_subagent` tool）+ `.pi/settings.json` |
 | Trae IDE | `--trae` | `.trae/` | `.trae/skills/` | `.trae/agents/` | `.trae/hooks/` + `.trae/hooks.json` |
 | Reasonix | `--reasonix` | `.reasonix/` | `.reasonix/skills/` | 无——sub-agent 是带 `runAs: subagent` frontmatter 的 Skill | 无 |
-| ZCode | `--zcode` | `.zcode/` | `.zcode/skills/` | `.zcode/agents/` | `.zcode/hooks/` + `.zcode/config.json` |
-| Grok Build | `--grok` | `.grok/` | `.grok/skills/` | `.grok/agents/` | 基于拉取的 prelude |
-| Kimi Code | `--kimi` | `.kimi-code/` | `.agents/skills/` + `.kimi-code/skills/` | 无——Agent prompt 作为 Skill 派发给内置 `coder` | 无 |
-| Snow CLI | `--snow` | `.snow/` | `.snow/skills/` | `.snow/agents/` | class-1 Hook + `.snow/hooks/` |
+| ZCode | `--zcode` | `.zcode/` | `.zcode/skills/` | `.zcode/agents/` | `.zcode/hooks/` + `.zcode/config.json`（`SessionStart` + `UserPromptSubmit` + `PreToolUse` Agent/Task）；sub-agent 使用 hook 注入的上下文 |
+| Grok Build | `--grok` | `.grok/` | `.grok/skills/` | `.grok/agents/` | pull-based prelude（无 hooks；扁平 `.grok/commands/trellis-*.md`） |
+| Kimi Code | `--kimi` | `.kimi-code/` | `.agents/skills/`（共享）+ `.kimi-code/skills/` | `.kimi-code/agents/`（自定义 sub-agent；同一 prompts 也作为 skills 派发给内置 `coder`） | 无（pull-based prelude；无项目 hooks/settings） |
+| Snow CLI | `--snow` | `.snow/` | `.snow/skills/` | `.snow/agents/`（自动发现的主路径） | class-1：自动注入 + 项目 agents + `beforeSubAgentStart`（`.snow/hooks/` 的 `session` / `user` / `subagent` 模式输出 `additionalContext` JSON）；不使用 legacy sub-agent JSON；commands 为 `.snow/commands/trellis-*.json` |
 | DeepSeek Harness | `--dsh` | `.dsh/` | `.agents/skills/`（共享）+ `.dsh/skills/` | 无——角色 prompt 是 `.dsh/skills/` 下不会冲突的 `trellis-agent-*` skills | Trellis 不安装（拉取式角色；可选 `dsh-trellis` 加入事件驱动等待，否则前台派发） |
 
 ## 能力组
@@ -45,10 +45,11 @@
 - GitHub Copilot
 - Factory Droid
 - Pi代理
+- Trae IDE
 - Reasonix（作为带 `runAs: subagent` 的 skills，位于 `.reasonix/skills/`，不是独立 `agents/` 目录）
 - ZCode
 - Grok Build（`.grok/agents/`；通过 `spawn_subagent` 并设置 `subagent_type` 派发）
-- Kimi Code（作为 `.kimi-code/skills/` 下的 skills 提供；派发给内置 `coder`，包括必须持久化文件的 research）
+- Kimi Code（自定义 sub-agent 位于 `.kimi-code/agents/`；同一 prompts 也作为 `.kimi-code/skills/` 下的 skills 派发给内置 `coder`，包括必须持久化文件的 research）
 - Snow CLI（`.snow/agents/`；自动发现的项目 agents + class-1 hooks）
 - DeepSeek Harness（角色 prompts 位于 `.dsh/skills/trellis-agent-*/SKILL.md`；通过可继续的 `subagent` tool 派发）
 
@@ -58,11 +59,19 @@
 
 这些平台更多地依赖工作流程/skills来指导主要会话：
 
-- 公斤
+- Kilo
 - Antigravity
-- Windsurf
+- Devin
 
 更改行为时，请首先检查工作流程和 skills。不要假设 Trellis 子 agents 存在。
+
+### 原生 Trellis 子 Agent 工具
+
+部分平台向宿主 runtime 暴露一等工具：模型像调用普通工具一样调用，宿主渲染进度卡片、针对 `.<platform>/agents/` 校验 agent 名称，并实施派发模式。
+
+- Pi Agent：`.pi/extensions/trellis/index.ts` 中的 `trellis_subagent`，支持 `single` / `parallel` / `chain`，并发出实时 `trellis-subagent-progress` 事件。
+
+这类平台要修改子 Agent 派发时，应编辑 extension，不应只改 agent markdown；markdown 定义职责，宿主 extension 才拥有派发、校验和进度渲染。
 
 ### 共享 `.agents/skills/`
 

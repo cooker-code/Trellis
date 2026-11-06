@@ -93,8 +93,19 @@ description: "Use when customizing this project's deployment workflow and releas
 
 对于多平台项目，请在每个平台 skill 目录中添加等效版本，或在支持共享层的平台上使用 `.agents/skills/` 。
 
+项目本地 skill 的名称不得与以下内置集合冲突：
+
+- `trellis-meta`
+- `trellis-spec-bootstrap`
+- `trellis-session-insight`
+- `trellis-channel`
+
+复用这些名称会使 `getBundledSkillTemplates()` 在下一次 update 时覆盖项目本地副本。建议以项目名作为前缀，例如 `acme-trellis-deploy` 或 `acme-trellis-onboarding`。
+
 ## 笔记
 
 - 不要将每个平台的语法混合到一个文件中。
 - 不要在声称支持所有平台的同时只更改一个平台入口点。
 - 不要将长期工程约定隐藏在 command 内；将它们写入 `.trellis/spec/`。
+- 不要手改任何 `.{platform}/skills/` 下 `trellis-meta/`、`trellis-spec-bootstrap/`、`trellis-session-insight/` 或 `trellis-channel/` 中的文件并期待其永久保留；它们是内置 skill，会被 `trellis update` 刷新。应向上游贡献，或新增补充它们的项目本地 skill。
+- update 对内置 skill 报告“modified by you”冲突后，只有愿意手工维护分歧时才选择 **keep**；否则接受覆盖，并以项目本地 skill 重新表达该意图。

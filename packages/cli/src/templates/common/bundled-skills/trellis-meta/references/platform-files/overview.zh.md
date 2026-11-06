@@ -13,11 +13,11 @@ Trellis 将相同的本地架构连接到不同的 AI 工具。 `.trellis/` 存�
 
 | 类别 | 常用路径 | 目的 |
 | --- | --- | --- |
-| 设置/配置 | `.claude/settings.json`、`.codex/hooks.json`、`.qoder/settings.json` | 注册 hooks、插件、扩展或平台行为。 |
+| 设置/配置 | `.claude/settings.json`、`.codex/hooks.json`、`.qoder/settings.json`、`.trae/hooks.json` | 注册 hooks、插件、扩展或平台行为。 |
 | hooks/插件/扩展 | `.claude/hooks/`、`.opencode/plugins/`、`.pi/extensions/` | 在会话启动、用户输入、agent 启动、shell 执行和类似事件时注入上下文。 |
-| agents | `.claude/agents/`、`.codex/agents/`、`.kiro/agents/` | 定义 `trellis-research`、`trellis-implement` 和 `trellis-check`。 |
-| skills | `.claude/skills/`、`.agents/skills/`、`.qoder/skills/` | 自动触发或可按需阅读的功能描述。 |
-| commands/prompts/工作流程 | `.cursor/commands/`、`.github/prompts/`、`.windsurf/workflows/` | 由用户显式调用的入口点。 |
+| agents | `.claude/agents/`、`.codex/agents/`、`.kiro/agents/`、`.zcode/agents/` | 定义 `trellis-research`、`trellis-implement` 和 `trellis-check`。 |
+| skills | `.claude/skills/`、`.agents/skills/`、`.qoder/skills/`、`.zcode/skills/` | 自动触发或可按需阅读的功能描述。 |
+| commands/prompts/工作流程 | `.cursor/commands/`、`.github/prompts/`、`.devin/workflows/`、`.zcode/commands/` | 由用户显式调用的入口点。 |
 
 ## 三种平台集成模式
 

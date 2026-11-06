@@ -199,10 +199,12 @@ trellis channel interrupt <name> [text]
 ```
 
 Behavior:
-- Appends an `interrupt` event with `reason: "user"` and a replacement
-  instruction body; supervisor performs provider-level interrupt where
-  supported (Claude `/interrupt`, Codex turn cancel).
-- Prints the appended event JSON on stdout.
+- First appends an `interrupt_requested` event with `reason: "user"` and a
+  replacement instruction body. Where the adapter supports it and the target
+  worker is non-terminal, the supervisor attempts a provider-level interrupt
+  (Claude `/interrupt`, Codex turn cancel), then appends an `interrupted`
+  event recording that attempt.
+- Prints the last persisted event JSON on stdout.
 
 ---
 
@@ -219,6 +221,8 @@ trellis channel spawn <name>
   [--cwd <path>]
   [--model <id>]
   [--resume <id>]                         # session/thread id resume
+  [--sandbox read-only|workspace-write|danger-full-access]
+                                          # Codex only; default workspace-write
   [--timeout <Ns|Nm|Nh>]                  # auto-kill after duration
   [--warn-before <Ns|Nm|Nh>]              # supervisor_warning lead time
                                           # default 5m, 0ms disables
@@ -238,6 +242,10 @@ Behavior:
 - Provider is validated against the adapter registry
   (`packages/cli/src/commands/channel/adapters/`); current: `claude`,
   `codex`.
+- `--sandbox` is passed only to Codex `thread/start`: `read-only` is suited to
+  review, `workspace-write` (the default) permits workspace changes, and
+  `danger-full-access` removes sandbox restrictions. It does not apply to
+  Claude.
 - Worker stays inbox-idle until the first `send --to <worker>`.
 - Records a `spawned` event with `pid`, `provider`, `agent`, `files`,
   `manifests`.

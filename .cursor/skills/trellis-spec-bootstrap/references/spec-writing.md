@@ -1,47 +1,47 @@
-# Spec Writing
+# 规范写作
 
-Trellis specs are coding guidance for future agents. They should explain how to work in this repository, not how a generic project might be organized.
+Trellis specs 是未来 agents 的编码指南。他们应该解释如何在这个存储库中工作，而不是如何组织通用项目。
 
-## Write From Evidence
+## 从证据中写作
 
-Each important rule should be backed by one of these:
+每条重要规则都应得到以下其中一项的支持：
 
-- A source file that demonstrates the preferred pattern.
-- A test file that shows expected behavior.
-- A project document that defines the convention.
-- A repeated pattern across multiple files.
+- 演示首选模式的源文件。
+- 显示预期行为的测试文件。
+- 定义约定的项目文档。
+- 跨多个文件的重复模式。
 
-Use short snippets only when they make the rule clearer. Prefer linking to the file path and naming the symbol or behavior.
+仅当简短片段使规则更清晰时才使用它们。最好链接到文件路径并命名符号或行为。
 
-## File Structure
+## 文件结构
 
-Keep the spec tree aligned with the project:
+保持 spec 树与项目对齐：
 
-- Keep `index.md` as the navigation file for the spec directory.
-- Split topics when developers would look for them independently.
-- Merge topics when separate files would repeat the same rule.
-- Delete template files that do not apply.
-- Add new files for important local patterns the template missed.
+- 保留 `index.md` 作为 spec 目录的导航文件。
+- 当开发人员独立寻找主题时，拆分主题。
+- 当单独的文件重复相同的规则时合并主题。
+- 删除不适用的模板文件。
+- 为模板错过的重要本地模式添加新文件。
 
-## Content Standards
+## 内容标准
 
-Good spec sections include:
+好的 spec 部分包括：
 
-- When the rule applies.
-- The local pattern to follow.
-- The source or test files that prove the pattern.
-- Common mistakes or anti-patterns.
-- Verification commands or checks when they are specific and reliable.
+- 当规则适用时。
+- 应遵循的本地模式。
+- 证明该模式的源文件或测试文件。
+- 常见错误或反模式。
+- 验证 commands 或检查它们是否具体且可靠。
 
-Avoid:
+避免：
 
-- Placeholder prose.
-- Generic framework advice.
-- Tool instructions that only work in one agent host.
-- Long copied code blocks.
-- Rules based on a single accidental implementation detail.
+- 占位散文。
+- 通用框架建议。
+- 仅适用于一台 agent 主机的工具指令。
+- 长复制的代码块。
+- 基于单个偶然实施细节的规则。
 
-## Example Shape
+## 形状示例
 
 ```markdown
 ## Command Handlers
@@ -59,12 +59,12 @@ Reference files:
 Avoid passing raw `process.argv` or unvalidated config objects into shared helpers.
 ```
 
-## Final Pass
+## 最终通过
 
-Before finishing:
+完成之前：
 
 ```bash
 grep -R "To be filled\\|TODO: fill\\|placeholder" .trellis/spec
 ```
 
-Also check links, index files, and whether any spec still describes a template rather than this repository.
+还要检查链接、索引文件以及是否有 spec 仍然描述模板而不是此存储库。
