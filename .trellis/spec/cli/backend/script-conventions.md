@@ -1,3 +1,11 @@
+---
+name: script-conventions
+description: Python script standards for .trellis/scripts/
+paths:
+  - .trellis/scripts/**
+  - packages/cli/src/templates/trellis/scripts/**
+  - packages/cli/src/templates/shared-hooks/**
+---
 # Script Conventions
 
 > Standards for Python scripts in the `.trellis/scripts/` directory.
@@ -544,20 +552,24 @@ All current-task consumers must use the active task resolver instead of reading
 `.trellis/.current-task` directly. The resolver is the single source of truth
 for session/window scoped task state:
 
-1. Derive a context key, in this order (`resolve_context_key`, `:468-509`):
-   `TRELLIS_CONTEXT_ID`; then session / conversation / transcript ids from the
-   hook payload; then a platform-native session environment variable for the
-   detected platform; then a shell ticket for a matching AI-run `task.py`
-   command.
+1. Derive a context key, in this order (`resolve_context_key`, `:478-540`): a
+   managed `DSH_TRELLIS_CONTEXT_ID` contributed per execution by the optional
+   DSH plugin; a verified DSH managed shell (`DSH_SHELL=1` together with
+   `DSH_SESSION_ID`); `TRELLIS_CONTEXT_ID`; then session / conversation /
+   transcript ids from the hook payload; then a platform-native session
+   environment variable for the detected platform; then a shell ticket for a
+   matching AI-run `task.py` command.
 2. Read `.trellis/.runtime/sessions/<session-key>.json`.
 3. If no context key or no session task is present, return no active task.
 4. If a session task exists but the task directory is stale, return stale
    session state.
 
-The env branch is the exception, not a peer alternative. **No researched
-platform exports a session id into a shell child** (2026-08-05 audit of all 21;
-`inject-shell-session-context.py:3-8`, `active_task.py:59-64`), so for most
-platforms the ticket — checked *last* — is the path that actually fires.
+The env branch is the exception, not a peer alternative. The 2026-08-05 audit
+of the then-current 21 platforms found no researched platform exporting a
+session id into a shell child (`inject-shell-session-context.py:3-8`,
+`active_task.py:59-64`), so for most platforms the ticket — checked *last* — is
+the path that actually fires. DSH is the later verified exception: its managed
+shell exports `DSH_SESSION_ID`.
 
 | Function | Purpose |
 |----------|---------|
@@ -583,6 +595,16 @@ shell child at all. The prefix must match the host shell: use
 assignment before the user's command so compound commands like
 `task.py start && task.py current` keep the same context for every command in
 the Bash invocation.
+An inner DSH session can inherit `TRELLIS_CONTEXT_ID` from an already-active
+outer Trellis host. DSH scrubs ambient `DSH_*` variables before rebuilding its
+managed shell namespace, so `DSH_SHELL=1` together with `DSH_SESSION_ID` proves
+the current process is inside DSH and must resolve through the canonical DSH
+env-table entry before the inherited generic override. The optional
+`dsh-trellis` plugin additionally contributes
+`DSH_TRELLIS_CONTEXT_ID = dsh_<session-id>` per execution; it remains first so
+a forwarded child identity may differ from the shell's own session id. Plugin
+utility-command subprocesses must explicitly replace `TRELLIS_CONTEXT_ID` with
+the same key.
 Do not choose this prefix from OS alone. On Windows, Git Bash / MSYS2 still
 parse POSIX syntax, so OpenCode must treat `MSYSTEM`, `MINGW_PREFIX`,
 `OSTYPE=msys|mingw|cygwin`, `SHELL=...bash`, or `OPENCODE_GIT_BASH_PATH` as
@@ -2480,137 +2502,13 @@ When adding a new accessor in `common/config.py`:
 
 ## i18n Module (`common/i18n.py` + `common/i18n_strings/<locale>.py`)
 
-User-facing strings printed by Python entry scripts (`task.py`,
-`init_developer.py`, `add_session.py`, …) MUST go through the `t(key)`
-indirection in `common/i18n.py`, never inline `print("中文字符串")` in the
-script body. Locale resolution is centralized; per-locale dictionaries are
-swapped lazily.
+User-facing stdout/stderr from Python entry scripts must use `common.i18n.t(key, **kwargs)`, not inline translated literals. The shared module resolves the locale once per process and lazily selects flat `STRINGS` dictionaries from `i18n_strings/en.py` and `i18n_strings/zh.py`; this remains stdlib-only and permits exact key-set drift checks.
 
-### Why a sub-package, not a single dict literal
+Resolution order mirrors TypeScript: explicit `set_locale(code=...)`, then `TRELLIS_LANGUAGE`, then `.trellis/config.yaml` `language`, then `en`. The init/update `--language` flag exports `TRELLIS_LANGUAGE` before child Python scripts run, so one invocation has one locale across TypeScript and Python.
 
-```
-common/
-├── i18n.py                  # API: set_locale / get_locale / t
-└── i18n_strings/
-    ├── __init__.py          # empty marker
-    ├── en.py                # STRINGS: dict[str, str]  authoritative source
-    └── zh.py                # STRINGS: dict[str, str]  translation
-```
+`t()` must fall back `active locale → English → visible key`. A missing translation must not crash an entry script; a key missing from all bundles must remain visible rather than being silently swallowed. Keep command names, flags, environment variables, file paths, JSON keys, task statuses, stack traces, debug logs, comments, and docstrings untranslated unless they are user-facing prose.
 
-Reasons:
-
-1. **Diff hygiene.** A translation PR touches only `zh.py`. A new English
-   string touches only `en.py`. Drift detection (`packages/cli/scripts/check-i18n-drift.js`)
-   compares `STRINGS` key sets between `en.py` / `zh.py` and reports missing
-   keys without parsing markdown.
-2. **Symmetry with the parallel-suffix template decision.** Source templates
-   use `*.zh.md` next to `*.md`; Python strings use `i18n_strings/zh.py`
-   next to `en.py`. One mental model.
-3. **Lazy load.** Under `language: en`, `i18n_strings/zh.py` never imports.
-   `_ensure_loaded(locale)` runs `from .i18n_strings.zh import STRINGS` only
-   when the active locale demands it.
-4. **Stdlib-only.** No `gettext`, no `babel`, no `.po` files. Each locale
-   bundle is a plain `dict[str, str]` literal. Keeps the
-   "Python: stdlib only" rule (see top of this spec) intact.
-
-### Locale resolution priority chain
-
-`common/i18n.py` mirrors the TS-side resolution order so both ends observe
-the same locale on every run:
-
-```
-1. explicit code passed to set_locale(code=...)
-2. environment variable TRELLIS_LANGUAGE
-3. config.yaml `language` (via common.config.get_language)
-4. default "en"
-```
-
-Item 3 routes through `_load_config` like every other config key — see
-"Config helpers" above. There is no separate parser. The TS CLI's
-`--language` flag exports `process.env.TRELLIS_LANGUAGE` for child Python
-processes so the priority chain stays consistent across the language
-boundary.
-
-### `t(key, **kwargs)` semantics
-
-```python
-def t(key: str, **kwargs) -> str:
-    """Translate. Falls back to English then to the key string itself."""
-    bundle = _loaded_strings.get(_current_locale, {})
-    raw = bundle.get(key)
-    if raw is None and _current_locale != DEFAULT_LANGUAGE:
-        # missing translation → English
-        _ensure_loaded(DEFAULT_LANGUAGE)
-        raw = _loaded_strings[DEFAULT_LANGUAGE].get(key)
-    if raw is None:
-        return key  # last-resort: return the key as visible diagnostic
-    return raw.format(**kwargs) if kwargs else raw
-```
-
-The three-level fallback (`zh` → `en` → key string) is mandatory:
-
-- A missing `zh` key must NOT raise — translations lag behind English by
-  design, and a `KeyError` would crash a user-facing CLI run.
-- The final "return the key itself" tier is a *visible diagnostic* — when
-  a user sees `init_developer.usage` printed verbatim, they know the key
-  is missing from BOTH bundles, not silently swallowed.
-
-### Key naming convention
-
-`<file_stem>.<short_action>` — e.g. `init_developer.usage`,
-`task_create.success`, `add_session.already_exists`. Flat namespace, no
-nested dicts, no hierarchical lookup. Drift detection only has to compare
-key sets; nesting would add a parser.
-
-### What does NOT go through `t(key)`
-
-- Technical identifiers users SHELL into: command names, flag names, env
-  var names, file paths, JSON keys, git branch names. These are stable
-  across locales by design (matches the project-wide rule "do not translate
-  technical names").
-- Stack traces, debug-only logging (`logger.debug`), internal assertions.
-  Translating these slows debugging and bloats bundles.
-- Strings that exist only in source comments / docstrings (those are
-  developer-facing, not user-facing).
-
-The rule of thumb: if a non-developer end-user reads it on stdout/stderr,
-it goes through `t(key)`. Otherwise, leave it as a literal English string.
-
-### Entry-script integration
-
-Every Python script that prints user-facing text must call `set_locale()`
-once at the top of `main()`:
-
-```python
-# init_developer.py
-from common.i18n import set_locale, t
-
-def main() -> None:
-    set_locale()  # reads TRELLIS_LANGUAGE env / config.yaml / "en"
-
-    if len(sys.argv) < 2:
-        print(t("init_developer.usage", script=sys.argv[0]))
-        sys.exit(1)
-    ...
-```
-
-`set_locale()` with no args triggers the priority chain. Pass an explicit
-`code=` only in tests or when a parent process has already resolved the
-locale and wants to inject it.
-
-### Tests required for new keys
-
-When adding a key:
-
-1. Add the row to `i18n_strings/en.py` (authoritative). PR fails CI if the
-   English bundle is missing.
-2. Optionally add to `i18n_strings/zh.py` — drift script reports missing
-   translations as warnings (not errors), so untranslated keys ship as
-   English fallback without blocking the merge.
-3. Unit test: `set_locale("zh")` → `t(key)` returns the Chinese string;
-   `set_locale("en")` → returns the English string.
-4. Unit test: missing `zh` key → falls back to English, no `KeyError`.
-5. Unit test: missing in BOTH → returns the key itself, no `KeyError`.
+Every Python entry point that emits user-facing text calls `set_locale()` at `main()` entry. New keys use flat `<file_stem>.<short_action>` names, add English first, and add Chinese when available. Tests must cover English/Chinese selection, missing-Chinese English fallback, missing-everywhere key fallback, placeholder preservation, and root/template script-tree parity.
 
 ---
 

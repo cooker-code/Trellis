@@ -125,7 +125,7 @@ Before final review, verify all of the following:
 
 - the user outcome and product value are explicit
 - in-scope and out-of-scope behavior are explicit
-- acceptance criteria describe observable outcomes
+- User-visible Outcomes describe observable results
 - user-owned product, scope, UX, compatibility, and risk decisions are resolved
 - blocking open questions are empty
 - technical unknowns are researched or explicitly deferred without changing MVP behavior
@@ -139,8 +139,8 @@ The final planning summary must show Goal, numbered Requirements, mapped User-vi
 `prd.md` is a human-readable product contract with exactly these fixed core sections in this order:
 
 - `Goal` — an ordered list of user outcomes and value
-- `Requirements` — user/product behavior and user-understandable product stages
-- `User-visible Outcomes` — verifiable checklist items explaining what users can see and how they can judge success
+- `Requirements` — user/product behavior and user-understandable product stages, grouped by actual change type with stable `R1` / `R1.1` IDs
+- `User-visible Outcomes` — verifiable `O1` checklist items mapped to requirement IDs
 
 Use optional background, scope, or Mermaid material only when it improves understanding. `Confirmed Facts` is temporary exploration material, never a final PRD section. Technical design belongs in `design.md`; ordered execution and validation commands belong in `implement.md`; source diagnosis and `file:line` evidence belong in `research/`.
 
@@ -172,8 +172,11 @@ The pass must be lossless:
 - Collapse repeated facts into one authoritative section.
 - Fold temporary brainstorm sections such as `What I already know`, `Assumptions`, and resolved `Open Questions` into Goal, Background, Requirements, or User-visible Outcomes. Move technical notes to `design.md` and evidence to `research/`.
 - Remove resolved open questions instead of leaving empty or already-answered sections.
-- Merge parallel bug and requirement lists when they describe the same work; keep each defect's severity, evidence, and file:line anchors on the owning requirement.
+- Merge parallel bug and requirement lists when they describe the same work; keep each defect's severity, evidence, and file:line anchors in research and its outcome mapping on the owning requirement.
 - Preserve every decision, user constraint, requirement ID, and outcome mapping; move file:line anchors to `research/`.
+- Do not proceed to final review while any blocking open question remains.
+
+After the pass, read `prd.md` top to bottom and verify that no fact is repeated across sections unless the repetition adds new information.
 
 ## Mermaid Critical Paths
 
@@ -186,9 +189,6 @@ flowchart LR
   class A,B,C critical;
   linkStyle 0,1 stroke:#dc2626,stroke-width:3px;
 ```
-- Do not proceed to final review while any blocking open question remains.
-
-After the pass, read `prd.md` top to bottom and verify that no fact is repeated across sections unless the repetition adds new information.
 
 ## Document Complexity Guardrail
 
@@ -206,11 +206,11 @@ Never use this filter to remove an explicit user request, safety boundary, compa
 
 Before declaring planning ready:
 
-- `prd.md` contains testable acceptance criteria.
-- `prd.md` has passed the PRD convergence pass: no unresolved temporary brainstorm sections, no duplicate facts across sections, and no lost anchors, decisions, or acceptance mappings.
+- `prd.md` contains numbered change-type Requirements and mapped, testable User-visible Outcomes.
+- `prd.md` has passed the PRD convergence pass: no unresolved temporary brainstorm sections, no duplicate facts across sections, and no lost decisions or outcome mappings.
 - Repository-answerable questions have already been answered through inspection.
 - Blocking open questions are empty.
-- Complex tasks have `design.md` and `implement.md`.
+- The persisted planning profile is complete; derived complex tasks have `design.md` and `implement.md`.
 - Sub-agent-dispatch tasks have real curated entries in both `implement.jsonl` and `check.jsonl`; seed-only manifests are not ready.
 - The latest final planning summary has been presented to the user.
 - In a subsequent message, the user explicitly approved that summary for implementation.

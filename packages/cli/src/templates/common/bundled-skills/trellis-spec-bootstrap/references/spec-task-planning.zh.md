@@ -14,23 +14,28 @@
 
 ## 任务形状
 
-当 Trellis task 有用时，PRD 只保留以下固定章节；架构、源码证据、文件清单和执行步骤应分别进入 `design.md`、`research/` 或 `implement.md`：
+当 Trellis task 有用时，请编写只含下列固定章节的简洁 PRD。将架构、源码证据、文件清单和执行步骤分别放入 `design.md`、`research/` 或 `implement.md`：
 
 ```markdown
 # Fill <package-or-layer> Trellis Specs
 
 ## Goal
-Write project-specific `.trellis/spec/` guidance for <scope>.
+1. 贡献者能够查找和使用 <scope> 的项目专属 `.trellis/spec/` 指引。
 
 ## Requirements
-- Capture the project-specific guidance contributors need.
-- Keep the scope focused on this package or layer.
+### R1 Preserve
+
+- **R1.1 Capture project guidance**: capture the project-specific guidance contributors need.
+
+### R2 Boundary
+
+- **R2.1 Keep the scope focused**: keep the scope focused on this package or layer.
 
 ## User-visible Outcomes
-- [ ] Specs contain concrete examples and anti-patterns from the repository.
-- [ ] No placeholder text remains.
-- [ ] Index files match the final spec files.
-- [ ] Contributors can find and use the resulting guidance.
+- [ ] **O1 (R1.1)** Specs contain concrete examples and anti-patterns from the repository.
+- [ ] **O2 (R1.1)** No placeholder text remains.
+- [ ] **O3 (R2.1)** Index files match the final spec files.
+- [ ] **O4 (R1.1, R2.1)** Contributors can find and use the resulting guidance.
 ```
 
 ## 可选的辅助代理

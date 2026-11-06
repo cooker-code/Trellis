@@ -34,6 +34,7 @@ const LOCALIZED_AGENT_PLATFORMS = new Set([
   "qoder",
   "codebuddy",
   "droid",
+  "dsh",
   "pi",
 ]);
 

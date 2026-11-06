@@ -30,7 +30,7 @@ export function collectQoderTemplates(
     language,
     (filePath, content) => {
       const name = path.basename(filePath, ".md");
-      return wrapWithCommandFrontmatter(name, content);
+      return wrapWithCommandFrontmatter(name, content, language);
     },
   );
   for (const agent of applyPullBasedPreludeMarkdown(

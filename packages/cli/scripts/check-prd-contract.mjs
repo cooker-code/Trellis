@@ -126,7 +126,7 @@ function validateRealGeneration(language) {
     fs.cpSync(path.join(root, ".trellis/scripts"), path.join(tmp, ".trellis/scripts"), { recursive: true });
     const init = spawnSync("git", ["init", "-q"], { cwd: tmp, encoding: "utf8" });
     if (init.status !== 0) throw new Error(init.stderr || "git init failed");
-    const create = spawnSync(process.platform === "win32" ? "python" : "python3", [".trellis/scripts/task.py", "create", "PRD contract probe", "--description", "Verify the generated PRD contract", "--slug", `prd-contract-${language}`, "--assignee", "contract-check", "--no-start"], { cwd: tmp, encoding: "utf8", env: { ...process.env, TRELLIS_LANGUAGE: language } });
+    const create = spawnSync(process.platform === "win32" ? "python" : "python3", [".trellis/scripts/task.py", "create", "PRD contract probe", "--description", "Verify the generated PRD contract.", "--slug", `prd-contract-${language}`, "--assignee", "contract-check", "--no-start"], { cwd: tmp, encoding: "utf8", env: { ...process.env, TRELLIS_LANGUAGE: language } });
     if (create.status !== 0) throw new Error(create.stderr || create.stdout || "task.py create failed");
     const task = fs.readdirSync(path.join(tmp, ".trellis/tasks")).find((entry) => entry.endsWith(`prd-contract-${language}`));
     if (!task) throw new Error("task.py create did not create a PRD");

@@ -34,6 +34,7 @@ Trellis workflow skills 通常共享一组语义：头脑风暴、开发前、�
 | Reasonix | `.reasonix/skills/` |
 | ZCode | `.zcode/skills/`、`.zcode/commands/` |
 | Kimi Code | `.agents/skills/`、`.kimi-code/skills/`（command 以 `/skill:trellis-*` Skill 形式提供） |
+| DeepSeek Harness | `.agents/skills/`、`.dsh/skills/`（入口 skills 以不带前缀的 `trellis-*` 名称加载；角色 prompts 使用 `trellis-agent-*`） |
 
 在用户项目中，使用init实际生成的文件作为权威。
 

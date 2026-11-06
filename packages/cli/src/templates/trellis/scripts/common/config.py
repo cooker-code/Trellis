@@ -29,16 +29,6 @@ SUPPORTED_LANGUAGES = ("en", "zh")
 CONFIG_FILE = "config.yaml"
 
 
-def get_language(repo_root: Path | None = None) -> str:
-    """Read the supported template language from project configuration."""
-    raw = _load_config(repo_root).get("language", DEFAULT_LANGUAGE)
-    code = str(raw).strip().lower()
-    if code in SUPPORTED_LANGUAGES:
-        return code
-    print(f"[WARN] invalid language value: {raw!r}; using {DEFAULT_LANGUAGE} (default)", file=sys.stderr)
-    return DEFAULT_LANGUAGE
-
-
 TRUE_CONFIG_VALUES = ("true", "yes", "1", "on")
 FALSE_CONFIG_VALUES = ("false", "no", "0", "off")
 
@@ -185,6 +175,24 @@ def get_codex_dispatch_mode(repo_root: Path | None = None) -> str:
     return "inline"
 
 
+def get_default_workflow(repo_root: Path | None = None) -> str | None:
+    """Return the team-shared default workflow id from config.yaml.
+
+    Reads the top-level ``default_workflow`` key — a slug naming a variant in
+    ``.trellis/workflows/<id>.md``. Returns None when unset or blank. This is
+    the git-tracked, team-shared default; a per-developer override lives in the
+    gitignored ``.developer`` file (``workflow=<id>``, see
+    ``paths.get_developer_workflow``) and outranks it. Fail-open: a missing or
+    non-string value simply means "no team default" — no warning (this is read
+    on every turn by hooks and must not add per-turn noise).
+    """
+    config = _load_config(repo_root)
+    raw = config.get("default_workflow")
+    if not isinstance(raw, str):
+        return None
+    return raw.strip() or None
+
+
 DEFAULT_CONTEXT_INJECTION_MAX_FILE_BYTES = 32768
 DEFAULT_CONTEXT_INJECTION_MAX_ARTIFACT_BYTES = 65536
 DEFAULT_CONTEXT_INJECTION_MAX_TOTAL_BYTES = 131072
@@ -269,6 +277,24 @@ def get_prompt_injection_config(repo_root: Path | None = None) -> dict[str, str]
     if isinstance(raw, str):
         result["skip_keyword"] = raw
     return result
+
+
+def get_language(repo_root: Path | None = None) -> str:
+    """Return the configured source-template language.
+
+    English is the compatibility default. Unsupported values fall back to
+    English and are reported once by this CLI-facing configuration reader.
+    """
+    config = _load_config(repo_root)
+    raw = config.get("language", DEFAULT_LANGUAGE)
+    code = str(raw).strip().lower()
+    if code in SUPPORTED_LANGUAGES:
+        return code
+    print(
+        f"[WARN] invalid language value: {raw!r}; using {DEFAULT_LANGUAGE} (default)",
+        file=sys.stderr,
+    )
+    return DEFAULT_LANGUAGE
 
 
 def get_hooks(event: str, repo_root: Path | None = None) -> list[str]:

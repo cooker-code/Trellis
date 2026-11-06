@@ -278,6 +278,45 @@ describe("common and agent i18n structural parity", () => {
 });
 
 describe("workflow i18n structural parity", () => {
+  it("ignores managed HTML markers but still reports ordinary English prose", () => {
+    const englishWithMarker = [
+      "## PRD Contract",
+      "<!-- prd-contract:START -->",
+      "<!-- prd-contract:END -->",
+    ].join("\n");
+    const chineseWithMarker = [
+      "## PRD 合同",
+      "<!-- prd-contract:START -->",
+      "<!-- prd-contract:END -->",
+    ].join("\n");
+
+    const markerDiagnostics = checkChineseWorkflowCompleteness(
+      chineseWithMarker,
+      englishWithMarker,
+    );
+    expect(markerDiagnostics).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "translation completeness",
+          message: expect.stringContaining("untranslated English prose"),
+        }),
+      ]),
+    );
+
+    const untranslated = checkChineseWorkflowCompleteness(
+      "## PRD 合同\nThis ordinary English sentence remains untranslated.\n",
+      "## PRD Contract\nThis ordinary English sentence remains untranslated.\n",
+    );
+    expect(untranslated).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "translation completeness",
+          message: expect.stringContaining("untranslated English prose"),
+        }),
+      ]),
+    );
+  });
+
   it("extracts balanced machine structure from the canonical workflow", () => {
     const structure = extractWorkflowStructure(englishWorkflow);
 
@@ -316,8 +355,8 @@ describe("workflow i18n structural parity", () => {
 
   it("reports a platform marker mismatch", () => {
     const mutated = englishWorkflow.replace(
-      "[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]",
-      "[codex-inline, Kilo, Devin, DeepSeek Harness]",
+      "[codex-inline, Kilo, Antigravity, Devin]",
+      "[codex-inline, Kilo, Devin]",
     );
 
     expect(

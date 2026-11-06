@@ -19,7 +19,7 @@
 | Claude Code | `.claude/settings.json` |
 | Cursor | `.cursor/hooks.json` |
 | Codex | `.codex/hooks.json`、`.codex/config.toml` |
-| OpenCode | `.opencode/package.json`、`.opencode/plugins/*` |
+| OpenCode | `.opencode/package.json`、`.opencode/plugins/*`、`.opencode/hooks/inject-spec-context.py` |
 | Kiro | `.kiro/hooks/` + 平台配置 |
 | Gemini CLI | `.gemini/settings.json` |
 | Qoder | `.qoder/settings.json` |
@@ -28,6 +28,8 @@
 | Factory Droid | `.factory/settings.json` |
 | Pi代理 | `.pi/settings.json`、`.pi/extensions/trellis/` |
 | Trae IDE | `.trae/hooks.json` |
+
+Reasonix 是拉取式平台，其 agent 文件包含启动后读取上下文的 prelude 指令。ZCode 使用带共享 hooks 的 `.zcode/config.json`，包括用于子 agent prompt 注入的 PreToolUse。Kimi Code 同样是拉取式平台，Trellis 不写入项目级 settings/hooks 文件（hooks 只位于用户级 `~/.kimi-code/config.toml`），因此其 agent prompts 以包含相同 prelude 的 skills 形式提供。DeepSeek Harness 也没有 Trellis 写入的项目级 hook/settings 接口；可选 `dsh-trellis` profile 插件提供每轮面包屑和事件驱动的 `trellis_wait`，而 DSH 角色 skills 在有插件和无插件的路径中都拉取任务上下文。
 
 这些文件是否存在于项目中取决于用户运行的 `trellis init --<platform>` 标志。
 
@@ -38,6 +40,7 @@
 | `session-start.py` | 生成会话启动上下文。 |
 | `inject-workflow-state.py` | 解析 `.trellis/workflow.md` 中的 `[workflow-state:STATUS]` 块并发出与当前 task 状态匹配的正文。当不存在匹配块时，回退到 `Refer to workflow.md for current step.`。 |
 | `inject-subagent-context.py` | 将 PRD、JSONL 上下文和相关 spec/research 注入子 agents。 |
+| `inject-spec-context.py` | 匹配路径范围内的 spec，并管理有预算限制的交付状态。 |
 | `inject-shell-session-context.py` | 让 shell commands 继承 Trellis 会话身份。 |
 
 并非每个平台都有所有 hook。不要仅仅因为某个平台缺少 hook 就从另一个平台复制文件；首先确认该平台是否支持对应的事件。

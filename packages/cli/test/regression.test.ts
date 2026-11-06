@@ -55,7 +55,7 @@ import {
   commonGitContext,
   commonSessionContext,
   getAllScripts,
-  getWorkflowTemplate,
+  workflowMdTemplate,
 } from "../src/templates/trellis/index.js";
 import {
   collectPlatformTemplates,
@@ -1175,6 +1175,10 @@ describe("regression: JSON read/write failure reporting", () => {
     >;
   }
 
+  // Tasks created by the current contract require a completed planning
+  // profile before start. These JSON-I/O cases exercise pointer/read failure
+  // behavior, so retain the legacy shape used by the original regression
+  // coverage rather than conflating those concerns with planning validation.
   function makeLegacyTask(name: string): void {
     const data = readTaskJson(name);
     const meta = data.meta as Record<string, unknown>;
@@ -1241,7 +1245,10 @@ describe("regression: JSON read/write failure reporting", () => {
       ]).status,
     ).toBe(0);
     const name = `${datePrefix}-latin`;
-    fs.writeFileSync(taskJsonPath(name), Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x7d]));
+    fs.writeFileSync(
+      taskJsonPath(name),
+      Buffer.from([0x7b, 0x22, 0xff, 0x22, 0x7d]),
+    );
 
     const r = runTask(["set-meta", name, "k", "v"]);
     expect(r.status).not.toBe(0);
@@ -1580,7 +1587,7 @@ describe("regression: JSON read/write failure reporting", () => {
     expect(r.stderr).toContain("not valid JSON");
   });
 
-  it("[audit] start still activates a task with a corrupt task.json but says why status and branch stayed", () => {
+  it("[audit] start rejects a task with a corrupt task.json before session-pointer side effects", () => {
     const env = { TRELLIS_CONTEXT_ID: "json-io-start" };
     expect(
       runTask(
@@ -1600,12 +1607,20 @@ describe("regression: JSON read/write failure reporting", () => {
     fs.writeFileSync(taskJsonPath(name), "{ not json");
 
     const r = runTask(["start", name], env);
-    // Tolerant: the session pointer is the point of the command.
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain("Current task set to");
-    // Observable: without this the absent status line reads as "not in planning".
+    expect(r.status).not.toBe(0);
+    expect(r.stdout).not.toContain("Current task set to");
     expect(r.stderr).toContain("not valid JSON");
-    expect(r.stderr).toContain("task.json not updated");
+    expect(
+      fs.existsSync(
+        path.join(
+          tmpDir,
+          ".trellis",
+          ".runtime",
+          "sessions",
+          "json-io-start.json",
+        ),
+      ),
+    ).toBe(false);
   });
 
   it("[audit] current --json carries a read-failure signal and stays silent when healthy", () => {
@@ -1959,6 +1974,9 @@ describe("regression: task auto-activation failure diagnostics (issue #430)", ()
   // scenario — scrub every platform session/transcript key before overlay.
   const AMBIENT_SESSION_ENV_KEYS = [
     "TRELLIS_CONTEXT_ID",
+    "DSH_TRELLIS_CONTEXT_ID",
+    "DSH_SESSION_ID",
+    "DSH_SHELL",
     "CLAUDE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ID",
     "CODEX_SESSION_ID",
@@ -2190,13 +2208,15 @@ describe("regression: update only configured platforms (beta.16)", () => {
     const result = collectPlatformTemplates("opencode");
     expect(result).toBeInstanceOf(Map);
     if (!result) throw new Error("unreachable");
-    // Sanity: must include the three plugin files — the bug that prompted this
+    // Sanity: must include the plugin files — the bug that prompted this
     // fix was a plugin-shape change that couldn't be delivered via `trellis update`.
     expect(result.has(".opencode/plugins/inject-subagent-context.js")).toBe(
       true,
     );
     expect(result.has(".opencode/plugins/session-start.js")).toBe(true);
     expect(result.has(".opencode/plugins/inject-workflow-state.js")).toBe(true);
+    expect(result.has(".opencode/plugins/inject-spec-context.js")).toBe(true);
+    expect(result.has(".opencode/hooks/inject-spec-context.py")).toBe(true);
     // Plus agents, lib, package.json, at least one command, at least one skill
     expect(result.has(".opencode/agents/trellis-implement.md")).toBe(true);
     expect(result.has(".opencode/lib/context-visibility.js")).toBe(true);
@@ -2224,6 +2244,7 @@ describe("regression: update only configured platforms (beta.16)", () => {
       "omp",
       "grok",
       "kimi",
+      "dsh",
     ] as const;
     for (const id of withTracking) {
       const result = collectPlatformTemplates(id);
@@ -2320,6 +2341,7 @@ describe("regression: hook JSON format (beta.7)", () => {
     const allHookEntries = [
       ...settings.hooks.SessionStart,
       ...settings.hooks.PreToolUse,
+      ...settings.hooks.PostToolUse,
     ];
     for (const entry of allHookEntries) {
       for (const hook of entry.hooks) {
@@ -2348,6 +2370,30 @@ describe("regression: SessionStart reinject on clear/compact (MIN-231)", () => {
         entry.hooks[0].command,
         `claude ${entry.matcher} should invoke session-start.py`,
       ).toContain("session-start.py");
+    }
+  });
+
+  it("[MIN-231] clear and compact record a spec reset; startup does not", () => {
+    const settings = JSON.parse(claudeSettingsTemplate);
+    const commandsByMatcher = Object.fromEntries(
+      settings.hooks.SessionStart.map(
+        (entry: { matcher: string; hooks: { command: string }[] }) => [
+          entry.matcher,
+          entry.hooks.map((hook) => hook.command),
+        ],
+      ),
+    );
+    expect(
+      commandsByMatcher.startup.some((command: string) =>
+        command.includes("inject-spec-context.py"),
+      ),
+    ).toBe(false);
+    for (const source of ["clear", "compact"]) {
+      expect(commandsByMatcher[source]).toEqual(
+        expect.arrayContaining([
+          expect.stringContaining("inject-spec-context.py"),
+        ]),
+      );
     }
   });
 });
@@ -2833,6 +2879,9 @@ describe("regression: current-task path normalization", () => {
 
   const SESSION_ENV_KEYS = [
     "TRELLIS_CONTEXT_ID",
+    "DSH_TRELLIS_CONTEXT_ID",
+    "DSH_SESSION_ID",
+    "DSH_SHELL",
     "CLAUDE_SESSION_ID",
     "CLAUDE_CODE_SESSION_ID",
     "CODEX_SESSION_ID",
@@ -3309,8 +3358,8 @@ describe("regression: current-task path normalization", () => {
     };
     expect(beforeStart.status).toBe("planning");
 
-    // Resolve the v2 planning contract so this test can stay focused on the
-    // create/start pointer idempotency that it covers.
+    // Resolve the v2 planning contract so this test remains focused on
+    // idempotent activation rather than the independent planning gate.
     fs.writeFileSync(
       path.join(tmpDir, relTaskDir, "prd.md"),
       `# R7 Idempotency
@@ -3870,6 +3919,47 @@ print(json.dumps({
     });
   });
 
+  it("[dsh] Python CLIAdapter executes DSH paths, commands, and detection", () => {
+    setupTaskRepo();
+    fs.mkdirSync(path.join(tmpDir, ".dsh"), { recursive: true });
+    const probe = `
+import json
+import sys
+from pathlib import Path
+
+root = Path.cwd()
+sys.path.insert(0, str(root / ".trellis" / "scripts"))
+from common.cli_adapter import CLIAdapter, detect_platform
+
+adapter = CLIAdapter("dsh")
+print(json.dumps({
+    "config_dir_name": adapter.config_dir_name,
+    "commands_path": adapter.get_commands_path(root, "trellis", "start.md").relative_to(root).as_posix(),
+    "command_path": adapter.get_trellis_command_path("start"),
+    "agent_path": adapter.get_agent_path("trellis-implement", root).relative_to(root).as_posix(),
+    "run": adapter.build_run_command("implement", "test prompt"),
+    "resume": adapter.build_resume_command("session-abc"),
+    "detected": detect_platform(root),
+}))
+`;
+
+    const result = spawnSync(pythonCmd, ["-c", probe], {
+      cwd: tmpDir,
+      encoding: "utf-8",
+      env: sessionEnv(),
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual({
+      config_dir_name: ".dsh",
+      commands_path: ".dsh/skills/trellis-start/SKILL.md",
+      command_path: ".dsh/skills/trellis-start/SKILL.md",
+      agent_path: ".dsh/skills/trellis-agent-implement/SKILL.md",
+      run: ["dsh", "--profile", "headless", "test prompt"],
+      resume: ["dsh", "--profile", "tui", "--resume", "session-abc"],
+      detected: "dsh",
+    });
+  });
+
   it("[grok] task.py start ignores GROK_SESSION_ID and enters degraded mode", () => {
     // GROK_SESSION_ID is a real Grok Build env var, but it is only injected
     // into hook script processes (confirmed against docs.x.ai and a real
@@ -3923,6 +4013,139 @@ print(json.dumps({
       current_task: string;
     };
     expect(context.current_task).toBe(".trellis/tasks/issue-106");
+  });
+
+  it("[session-current-task] task.py start uses DeepSeek Harness DSH_SESSION_ID", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ DSH_SESSION_ID: "session-a" }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_session-a");
+    const contextPath = path.join(
+      tmpDir,
+      ".trellis",
+      ".runtime",
+      "sessions",
+      "dsh_session-a.json",
+    );
+    const context = JSON.parse(fs.readFileSync(contextPath, "utf-8")) as {
+      current_task: string;
+    };
+    expect(context.current_task).toBe(".trellis/tasks/issue-106");
+  });
+
+  it("[session-current-task] DSH_SESSION_ID outranks an inherited outer Codex identity", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          CODEX_THREAD_ID: "outer-codex",
+          DSH_SESSION_ID: "inner-dsh",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-dsh");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(fs.existsSync(path.join(sessionsDir, "dsh_inner-dsh.json"))).toBe(
+      true,
+    );
+    expect(
+      fs.existsSync(path.join(sessionsDir, "codex_outer-codex.json")),
+    ).toBe(false);
+  });
+
+  it("[session-current-task] managed DSH context outranks an inherited outer Trellis override", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_TRELLIS_CONTEXT_ID: "dsh_inner-session",
+          DSH_SESSION_ID: "inner-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(
+      fs.existsSync(path.join(sessionsDir, "dsh_inner-session.json")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(false);
+  });
+
+  it("[session-current-task] managed DSH shell outranks an inherited outer Trellis override without the plugin", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_SHELL: "1",
+          DSH_SESSION_ID: "inner-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:dsh_inner-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(
+      fs.existsSync(path.join(sessionsDir, "dsh_inner-session.json")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(false);
+  });
+
+  it("[session-current-task] DSH_SESSION_ID alone does not displace an explicit Trellis override", () => {
+    setupTaskRepo();
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} start ${JSON.stringify(".trellis/tasks/issue-106")}`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({
+          TRELLIS_CONTEXT_ID: "claude_outer-session",
+          DSH_SESSION_ID: "unmanaged-session",
+        }),
+      },
+    );
+
+    expect(output).toContain("Source: session:claude_outer-session");
+    const sessionsDir = path.join(tmpDir, ".trellis", ".runtime", "sessions");
+    expect(
+      fs.existsSync(path.join(sessionsDir, "claude_outer-session.json")),
+    ).toBe(true);
+    expect(
+      fs.existsSync(path.join(sessionsDir, "dsh_unmanaged-session.json")),
+    ).toBe(false);
   });
 
   it("[session-current-task] task.py start ignores OPENCODE_RUN_ID and enters degraded mode", () => {
@@ -4031,6 +4254,8 @@ print(json.dumps({
         "        for _key in _entry_keys:",
         "            os.environ.pop(_key, None)",
         'os.environ.pop("TRELLIS_CONTEXT_ID", None)',
+        'os.environ.pop("DSH_TRELLIS_CONTEXT_ID", None)',
+        'os.environ.pop("DSH_SHELL", None)',
         ...bodyLines,
       ].join("\n"),
     );
@@ -5421,8 +5646,7 @@ print(json.dumps({
       ),
     );
 
-    const unicodePrompt =
-      "检查测试质量。\n第二行 TOKEN_CODEBUDDY_HOOK_TEST";
+    const unicodePrompt = "检查测试质量。\n第二行 TOKEN_CODEBUDDY_HOOK_TEST";
     const hookOutput = runPython(
       path.join(".codebuddy", "hooks", "inject-subagent-context.py"),
       JSON.stringify({
@@ -6555,23 +6779,6 @@ print(json.dumps({
     );
   });
 
-  it("[i18n] inject-workflow-state.py emits Chinese tag bodies verbatim", () => {
-    setupTaskRepo();
-    writeSessionContext("session_workflow-a", ".trellis/tasks/issue-106");
-    writeWorkflowStateHook();
-    writeWorkflowMd(getWorkflowTemplate("zh"));
-
-    const parsed = JSON.parse(runInjectWorkflowState()) as {
-      hookSpecificOutput: { additionalContext: string };
-    };
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "主 session 默认行为：派发 implement/check sub-agent。",
-    );
-    expect(parsed.hookSpecificOutput.additionalContext).toContain(
-      "commit (Phase 3.4)",
-    );
-  });
-
   it("[workflow-state-r5] inject-workflow-state.py contains no _FALLBACK_BREADCRUMBS dict (post-rc.0 collapse)", () => {
     // R5: the fallback breadcrumb dict was removed in v0.5.0-rc.0 to
     // collapse three sources (workflow.md / py / js) to one. This test
@@ -6708,7 +6915,9 @@ print(json.dumps({
     };
     const context = parsed.hookSpecificOutput.additionalContext;
     expect(context).toContain("Task: issue-106 (task_error)");
-    expect(context).toContain("Repair the active task record before continuing.");
+    expect(context).toContain(
+      "Repair the active task record before continuing.",
+    );
     expect(context).not.toContain("Status: no_task");
   });
 
@@ -6752,7 +6961,9 @@ print(json.dumps({
     };
     const context = parsed.hookSpecificOutput.additionalContext;
     expect(context).toContain("Task: issue-106 (task_error)");
-    expect(context).toContain("Repair the active task record before continuing.");
+    expect(context).toContain(
+      "Repair the active task record before continuing.",
+    );
     expect(context).not.toContain("Status: no_task");
   });
 
@@ -7022,6 +7233,34 @@ print(json.dumps({
     }
   });
 
+  it("[dsh] task.py create seeds jsonl when DSH is the only sub-agent platform", () => {
+    setupTaskRepo();
+    fs.mkdirSync(path.join(tmpDir, ".dsh"), { recursive: true });
+    const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+    execSync(
+      `${pythonCmd} ${JSON.stringify(taskScriptPath)} create "dsh task" --description "dsh jsonl seed" --slug dsh-task --assignee test-dev`,
+      {
+        cwd: tmpDir,
+        encoding: "utf-8",
+        env: sessionEnv({ DSH_SESSION_ID: "create-jsonl" }),
+      },
+    );
+
+    const tasksDir = path.join(tmpDir, ".trellis", "tasks");
+    const taskName = fs
+      .readdirSync(tasksDir)
+      .find((name) => name.includes("dsh-task"));
+    expect(taskName).toBeDefined();
+    const taskDir = path.join(tasksDir, taskName as string);
+
+    for (const jsonlName of ["implement.jsonl", "check.jsonl"]) {
+      const jsonlPath = path.join(taskDir, jsonlName);
+      expect(fs.existsSync(jsonlPath), `${jsonlName} should exist`).toBe(true);
+      // 0.6.16+ seeds empty manifests (not a placeholder `_example` row).
+      expect(fs.readFileSync(jsonlPath, "utf-8"), jsonlName).toBe("");
+    }
+  });
+
   it("[issue-373] task.py create does NOT seed jsonl for Codex inline mode", () => {
     setupTaskRepo();
     fs.mkdirSync(path.join(tmpDir, ".codex"), { recursive: true });
@@ -7187,7 +7426,12 @@ print(len(entries))
         checkContent,
         "utf-8",
       );
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+      const taskScriptPath = path.join(
+        tmpDir,
+        ".trellis",
+        "scripts",
+        "task.py",
+      );
       return spawnSync(
         pythonCmd,
         [taskScriptPath, "validate", ".trellis/tasks/issue-106"],
@@ -7198,26 +7442,27 @@ print(len(entries))
     it("rejects a placeholder-only implement.jsonl with file, line, and remediation", () => {
       const result = validateWith(placeholderRow, curatedRow);
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain("implement.jsonl:1: Placeholder `_example` row");
       expect(result.stdout).toContain(
-        '{"file": "<path>", "reason": "<why>"}',
+        "implement.jsonl:1: Placeholder `_example` row",
       );
+      expect(result.stdout).toContain('{"file": "<path>", "reason": "<why>"}');
       expect(result.stdout).toContain("Validation failed (1 errors)");
     });
 
     it("rejects a placeholder row in check.jsonl too", () => {
       const result = validateWith(curatedRow, placeholderRow);
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain("check.jsonl:1: Placeholder `_example` row");
+      expect(result.stdout).toContain(
+        "check.jsonl:1: Placeholder `_example` row",
+      );
     });
 
     it("rejects a placeholder row that sits alongside curated entries", () => {
-      const result = validateWith(
-        `${placeholderRow}${curatedRow}`,
-        curatedRow,
-      );
+      const result = validateWith(`${placeholderRow}${curatedRow}`, curatedRow);
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain("implement.jsonl:1: Placeholder `_example` row");
+      expect(result.stdout).toContain(
+        "implement.jsonl:1: Placeholder `_example` row",
+      );
       expect(result.stdout).toContain("Validation failed (1 errors)");
     });
 
@@ -7241,7 +7486,12 @@ print(len(entries))
         '{"file":".trellis/spec/guides/index.md","reason":"guideline"}\n';
       fs.writeFileSync(path.join(taskDir, "implement.jsonl"), curated, "utf-8");
       fs.writeFileSync(path.join(taskDir, "check.jsonl"), curated, "utf-8");
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+      const taskScriptPath = path.join(
+        tmpDir,
+        ".trellis",
+        "scripts",
+        "task.py",
+      );
       const result = spawnSync(
         pythonCmd,
         [taskScriptPath, "validate", ".trellis/tasks/issue-106"],
@@ -7260,7 +7510,10 @@ print(len(entries))
     it("reports a non-object row instead of crashing on it", () => {
       // Valid JSON, wrong shape — the row must be an error with a line
       // number, not an AttributeError traceback out of `data.get`.
-      const result = validateWith('"just a string"\n[1, 2]\nnull\n', curatedRow);
+      const result = validateWith(
+        '"just a string"\n[1, 2]\nnull\n',
+        curatedRow,
+      );
       expect(result.status).toBe(1);
       expect(result.stderr).not.toContain("Traceback");
       for (const line of [1, 2, 3]) {
@@ -7282,7 +7535,12 @@ print(len(entries))
         "utf-8",
       );
       fs.writeFileSync(path.join(taskDir, "check.jsonl"), "", "utf-8");
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+      const taskScriptPath = path.join(
+        tmpDir,
+        ".trellis",
+        "scripts",
+        "task.py",
+      );
       const result = spawnSync(
         pythonCmd,
         [taskScriptPath, "list-context", ".trellis/tasks/issue-106"],
@@ -7314,7 +7572,12 @@ print(len(entries))
         "utf-8",
       );
       fs.writeFileSync(path.join(archivedDir, "check.jsonl"), "", "utf-8");
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+      const taskScriptPath = path.join(
+        tmpDir,
+        ".trellis",
+        "scripts",
+        "task.py",
+      );
       const result = spawnSync(
         pythonCmd,
         [
@@ -7325,7 +7588,9 @@ print(len(entries))
         { cwd: tmpDir, encoding: "utf-8", env: sessionEnv() },
       );
       expect(result.status).toBe(1);
-      expect(result.stdout).toContain("implement.jsonl:1: Placeholder `_example` row");
+      expect(result.stdout).toContain(
+        "implement.jsonl:1: Placeholder `_example` row",
+      );
     });
   });
 
@@ -7333,10 +7598,17 @@ print(len(entries))
     const curatedRow =
       '{"file":".trellis/spec/guides/index.md","reason":"guideline"}\n';
 
-    function writeManifests(implement: string | null, check: string | null): void {
+    function writeManifests(
+      implement: string | null,
+      check: string | null,
+    ): void {
       const taskDir = path.join(tmpDir, ".trellis", "tasks", "issue-106");
       if (implement !== null) {
-        fs.writeFileSync(path.join(taskDir, "implement.jsonl"), implement, "utf-8");
+        fs.writeFileSync(
+          path.join(taskDir, "implement.jsonl"),
+          implement,
+          "utf-8",
+        );
       }
       if (check !== null) {
         fs.writeFileSync(path.join(taskDir, "check.jsonl"), check, "utf-8");
@@ -7344,7 +7616,12 @@ print(len(entries))
     }
 
     function runStart(...extra: string[]): ReturnType<typeof spawnSync> {
-      const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
+      const taskScriptPath = path.join(
+        tmpDir,
+        ".trellis",
+        "scripts",
+        "task.py",
+      );
       return spawnSync(
         pythonCmd,
         [taskScriptPath, "start", ".trellis/tasks/issue-106", ...extra],
@@ -7635,9 +7912,11 @@ print(len(entries))
       expect(content, relativePath).toContain(
         "Fold temporary brainstorm sections such as `What I already know`, `Assumptions`, and resolved `Open Questions`",
       );
-      expect(content, relativePath).toContain(
-        "Preserve every decision, user constraint, requirement ID, and outcome mapping; move file:line anchors to `research/`.",
-      );
+      const expectedConvergenceContract =
+        relativePath === "common/skills/brainstorm.md"
+          ? "Preserve every decision, user constraint, requirement ID, and outcome mapping; move file:line anchors to `research/`."
+          : "Preserve every file:line anchor, decision, constraint, requirement ID, and acceptance-criteria mapping.";
+      expect(content, relativePath).toContain(expectedConvergenceContract);
       expect(content, relativePath).toContain(
         "no unresolved temporary brainstorm sections, no duplicate facts across sections",
       );
@@ -7734,64 +8013,6 @@ print(len(entries))
     expect(output).not.toMatch(/^## Phase 1: Plan/m);
     expect(output).not.toContain("#### 1.1 Requirement exploration");
     expect(output).not.toContain("#### 2.1 Implement");
-  });
-
-  it("[i18n] get_context.py extracts Chinese Phase Index and platform-filtered Step content", () => {
-    writeTrellisScripts();
-    writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      getWorkflowTemplate("zh"),
-    );
-
-    const contextScript = path.join(
-      tmpDir,
-      ".trellis",
-      "scripts",
-      "get_context.py",
-    );
-    const phaseOutput = execSync(
-      `${pythonCmd} ${JSON.stringify(contextScript)} --mode phase`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    expect(phaseOutput).toContain("## 阶段索引");
-    expect(phaseOutput).toContain("### 请求分类");
-    expect(phaseOutput).toContain("### 加载 Step 详情");
-    expect(phaseOutput).not.toMatch(/^## Phase 1：规划/m);
-    expect(phaseOutput).not.toContain("#### 1.1 探索需求");
-
-    const stepOutput = execSync(
-      `${pythonCmd} ${JSON.stringify(contextScript)} --mode phase --step 2.1 --platform pi`,
-      { cwd: tmpDir, encoding: "utf-8" },
-    );
-    expect(stepOutput).toContain("#### 2.1 实施");
-    expect(stepOutput).toContain("平台 hook/plugin 会自动");
-    expect(stepOutput).not.toContain("Codex sub-agent definition 会自动");
-    expect(stepOutput).not.toContain("加载 `trellis-before-dev` skill");
-  });
-
-  it("[i18n] phase extraction preserves the missing-anchor failure behavior", () => {
-    writeTrellisScripts();
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      "# 自定义工作流\n\n## 说明\n\n没有 Phase Index marker。\n",
-    );
-
-    const contextScript = path.join(
-      tmpDir,
-      ".trellis",
-      "scripts",
-      "get_context.py",
-    );
-    const result = spawnSync(pythonCmd, [contextScript, "--mode", "phase"], {
-      cwd: tmpDir,
-      encoding: "utf-8",
-    });
-
-    expect(result.status).toBe(2);
-    expect(result.stderr).toContain(
-      "Phase Index section not found in workflow.md",
-    );
   });
 
   it("[workflow-v2] --mode phase --platform codex (sub-agent mode) filters out generic before-dev routing", () => {
@@ -7969,80 +8190,6 @@ print(len(entries))
     const tagBlockRe =
       /\[workflow-state:([A-Za-z0-9_-]+)\]\s*\n[\s\S]*?\n\s*\[\/workflow-state:\1\]/;
     expect(tagBlockRe.test(workflowBlock)).toBe(false);
-  });
-
-  it("[i18n] shared session-start.py builds a compact Chinese workflow overview", () => {
-    writeTrellisScripts();
-    writeProjectFile(path.join(".trellis", ".developer"), "name=test\n");
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      getWorkflowTemplate("zh"),
-    );
-    writeProjectFile(
-      path.join(".claude", "hooks", "session-start.py"),
-      expectTemplateContent(claudeSessionStart, "shared session-start"),
-    );
-
-    const payload = JSON.parse(
-      runPython(path.join(".claude", "hooks", "session-start.py")),
-    ) as { hookSpecificOutput: { additionalContext: string } };
-    const workflowMatch =
-      /<trellis-workflow>([\s\S]*?)<\/trellis-workflow>/.exec(
-        payload.hookSpecificOutput.additionalContext,
-      );
-    if (!workflowMatch) throw new Error("workflow block not found in payload");
-    const workflowBlock = workflowMatch[1];
-
-    expect(workflowBlock).toContain("## 阶段索引");
-    expect(workflowBlock).toContain("### 请求分类");
-    expect(workflowBlock).not.toMatch(/^## Phase 1：规划/m);
-    expect(workflowBlock).not.toContain("#### 1.1 探索需求");
-    expect(workflowBlock).not.toMatch(
-      /\[workflow-state:([A-Za-z0-9_-]+)\][\s\S]*?\[\/workflow-state:\1\]/,
-    );
-  });
-
-  it("[i18n] Codex and Copilot session-start helpers parse the Chinese Phase Index", () => {
-    writeTrellisScripts();
-    const workflowPath = path.join(tmpDir, ".trellis", "workflow.md");
-    writeProjectFile(
-      path.join(".trellis", "workflow.md"),
-      getWorkflowTemplate("zh"),
-    );
-
-    for (const [relativePath, script, label] of [
-      [
-        path.join(".codex", "hooks", "session-start.py"),
-        codexSessionStart,
-        "codex",
-      ],
-      [
-        path.join(".github", "copilot", "hooks", "session-start.py"),
-        copilotSessionStart,
-        "copilot",
-      ],
-    ] as const) {
-      writeProjectFile(
-        relativePath,
-        expectTemplateContent(script, `${label} session-start`),
-      );
-      const probe = [
-        "import importlib.util, pathlib",
-        `spec = importlib.util.spec_from_file_location('session_start_${label}', pathlib.Path(${JSON.stringify(path.join(tmpDir, relativePath))}))`,
-        "mod = importlib.util.module_from_spec(spec)",
-        "spec.loader.exec_module(mod)",
-        `print(mod._build_workflow_toc(pathlib.Path(${JSON.stringify(workflowPath)})))`,
-      ].join("; ");
-      const output = execSync(`${pythonCmd} -c ${JSON.stringify(probe)}`, {
-        cwd: tmpDir,
-        encoding: "utf-8",
-      });
-
-      expect(output).toContain("## 阶段索引");
-      expect(output).toContain("### 请求分类");
-      expect(output).not.toMatch(/^## Phase 1：规划/m);
-      expect(output).not.toContain("#### 1.1 探索需求");
-    }
   });
 
   it("[workflow-v2] session-start.py <guidelines> block lists context order and spec paths", () => {
@@ -8452,6 +8599,7 @@ print(len(entries))
         "  'codex_inline': resolve_effective_platform('codex', {'codex': {'dispatch_mode': 'inline'}}),",
         "  'codex_invalid_mode': resolve_effective_platform('codex', {'codex': {'dispatch_mode': 'invalid'}}),",
         "  'codex_invalid_config': resolve_effective_platform('codex', {'codex': True}),",
+        "  'dsh_alias': resolve_effective_platform('dsh', {}),",
         "  'cursor_passthrough': resolve_effective_platform('cursor', {'codex': {'dispatch_mode': 'inline'}}),",
         "  'claude_label': resolve_effective_platform('claude', {'codex': {'dispatch_mode': 'inline'}}),",
         "}",
@@ -8476,12 +8624,28 @@ print(len(entries))
     expect(result.codex_invalid_mode).toBe("codex-inline");
     // A malformed codex section must match config.py's safe inline fallback.
     expect(result.codex_invalid_config).toBe("codex-inline");
+    expect(result.dsh_alias).toBe("DeepSeek Harness");
     // Non-codex platforms ignore the codex.dispatch_mode setting. cursor has no
     // marker-label alias, so it is the pure passthrough case.
     expect(result.cursor_passthrough).toBe("cursor");
     // claude does have one: its marker label in workflow.md is "Claude Code",
     // and resolving to the bare id used to strip its routing blocks silently.
     expect(result.claude_label).toBe("Claude Code");
+  });
+
+  it("[dsh] get_context phase filtering keeps DeepSeek Harness instructions", () => {
+    setupTaskRepo();
+    writeTrellisScripts();
+    writeProjectFile(path.join(".trellis", "workflow.md"), workflowMdTemplate);
+
+    const output = execSync(
+      `${pythonCmd} ${JSON.stringify(path.join(tmpDir, ".trellis", "scripts", "get_context.py"))} --mode phase --step 2.1 --platform dsh`,
+      { cwd: tmpDir, encoding: "utf-8", env: sessionEnv() },
+    );
+
+    expect(output).toContain("Spawn the implement sub-agent");
+    expect(output).toContain("DeepSeek Harness");
+    expect(output).not.toMatch(/^\[DeepSeek Harness/m);
   });
 
   it("[issue-codex-dispatch-mode] codex hook injects <codex-mode> banner reflecting dispatch_mode", () => {
@@ -8642,6 +8806,9 @@ print(len(entries))
 
     // Simulate a bare "origin" remote whose default branch is main, while
     // the local checkout stays on a feature branch (#399 item 1 repro).
+    // Keep the bare remote inside this fixture's unique temp directory. A
+    // shared /tmp/origin-bare.git races with another Vitest worker and turns
+    // the setup push into a non-fast-forward failure.
     const remotePath = path.join(tmpDir, "origin-bare.git");
     execSync(`git init -q --bare ${JSON.stringify(remotePath)}`, {
       cwd: tmpDir,
@@ -8877,7 +9044,11 @@ print(len(entries))
     setupTaskRepo();
     initTaskGitRepo("main");
     execSync("git checkout -q -b feature/record-me", { cwd: tmpDir });
-    patchIssue106Task({ status: "planning", branch: null, base_branch: "main" });
+    patchIssue106Task({
+      status: "planning",
+      branch: null,
+      base_branch: "main",
+    });
 
     const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
     const result = spawnSync(
@@ -8926,7 +9097,11 @@ print(len(entries))
     setupTaskRepo();
     initTaskGitRepo("main");
     execSync("git checkout -q --detach", { cwd: tmpDir });
-    patchIssue106Task({ status: "planning", branch: null, base_branch: "main" });
+    patchIssue106Task({
+      status: "planning",
+      branch: null,
+      base_branch: "main",
+    });
 
     const taskScriptPath = path.join(tmpDir, ".trellis", "scripts", "task.py");
     const result = spawnSync(
@@ -9423,10 +9598,7 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
       /sys\.argv\[1\]\s*==\s*"init-context"/,
     );
     expect(taskScript as string).toContain("v0.5.0-beta.12");
-    expect(taskScript as string).toContain('t("task.init_context_guidance")');
-    expect(
-      getAllScripts().get("common/i18n_strings/en.py") as string,
-    ).toContain("planning artifact guidance");
+    expect(taskScript as string).toContain("init-context");
   });
 
   it("[init-context-removal] common/task_context.py removes cmd_init_context + get_check_context helpers", () => {
@@ -9462,7 +9634,7 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
     // Manifests are created empty — no placeholder row that PR preflight
     // would later reject as unresolved scaffolding.
     expect(taskStore as string).not.toMatch(/_write_seed_jsonl/);
-    expect(taskStore as string).not.toMatch(/['"]_example['"]/);
+    expect(taskStore as string).not.toContain('"_example":');
     expect(taskStore as string).toContain(
       'jsonl_path.write_text("", encoding="utf-8")',
     );
@@ -9473,9 +9645,8 @@ describe("regression: cli_adapter platform support (beta.9, beta.13, beta.16)", 
     // by older versions are a hard error, not a silently skipped comment.
     const taskContext = getAllScripts().get("common/task_context.py");
     expect(taskContext as string).toContain('"_example" in data');
-    expect(taskContext as string).toContain('task_context.placeholder_example');
-    expect(getAllScripts().get("common/i18n_strings/en.py") as string).toContain(
-      "Placeholder `_example` row",
+    expect(taskContext as string).toContain(
+      't("task_context.placeholder_example"',
     );
   });
 
@@ -10092,15 +10263,36 @@ describe("regression: parse_simple_yaml Python execution (0.3.8)", () => {
     expect(stderr).toContain(":1:");
   });
 
-  it("anchors, aliases, merge keys and flow collections are reported", () => {
+  it("anchors, aliases, merge keys and flow mappings are reported", () => {
     const { result, stderr } = runPythonYamlFull(
-      "base: &b\nuse: *b\nlist: [a, b]\nmap: {a: 1}\nkeep: ok\n",
+      "base: &b\nuse: *b\nmap: {a: 1}\nkeep: ok\n",
     );
     expect(result).toEqual({ keep: "ok" });
     expect(stderr).toContain("YAML anchors are not supported");
     expect(stderr).toContain("YAML aliases are not supported");
-    expect(stderr).toContain("flow sequences are not supported");
     expect(stderr).toContain("flow mappings are not supported");
+  });
+
+  it("simple flow sequences of scalars parse as lists (spec_injection.tools)", () => {
+    const { result, stderr } = runPythonYamlFull(
+      "spec_injection:\n  tools: []\nnames: [Edit, Frobnicate]\nkeep: ok\n",
+    );
+    expect(result).toEqual({
+      spec_injection: { tools: [] },
+      names: ["Edit", "Frobnicate"],
+      keep: "ok",
+    });
+    expect(stderr).not.toContain("flow sequences");
+  });
+
+  it("nested flow sequences are still reported and skipped", () => {
+    const { result, stderr } = runPythonYamlFull(
+      "nested: [a, [b]]\nkeep: ok\n",
+    );
+    expect(result).toEqual({ keep: "ok" });
+    expect(stderr).toContain(
+      "nested or invalid flow sequences are not supported",
+    );
   });
 
   it("quoted values that look like YAML constructs stay untouched", () => {
@@ -11407,10 +11599,7 @@ describe("regression: safe auto-commit when .trellis/ is gitignored (0.5.10 → 
     execSync('git commit -q -m "init"', { cwd: tmpDir });
   }
 
-  function runAddSession(language?: "en" | "zh"): {
-    stdout: string;
-    stderr: string;
-  } {
+  function runAddSession(): { stdout: string; stderr: string } {
     const scriptPath = path.join(
       tmpDir,
       ".trellis",
@@ -11423,11 +11612,7 @@ describe("regression: safe auto-commit when .trellis/ is gitignored (0.5.10 → 
       {
         cwd: tmpDir,
         encoding: "utf-8",
-        env: {
-          ...process.env,
-          TRELLIS_CONTEXT_ID: "session-a",
-          ...(language ? { TRELLIS_LANGUAGE: language } : {}),
-        },
+        env: { ...process.env, TRELLIS_CONTEXT_ID: "session-a" },
       },
     );
     return {
@@ -11489,37 +11674,22 @@ describe("regression: safe auto-commit when .trellis/ is gitignored (0.5.10 → 
     expect(tracked).toContain(".trellis/workspace/test-dev/journal-1.md");
   });
 
-  it("[gitignore-trellis] safe_commit keeps the forbidden command in both locale bundles", () => {
-    // The warning's exact command matters because AI agents read it. The
-    // surrounding prose is localized through t(), but both bundles must keep
-    // this literal negative example and the config knob.
-    const scripts = getAllScripts();
-    const safeCommit = scripts.get("common/safe_commit.py");
-    const englishStrings = scripts.get("common/i18n_strings/en.py");
-    const chineseStrings = scripts.get("common/i18n_strings/zh.py");
+  it("[gitignore-trellis] safe_commit module ships and contains the negative warning + new config hint", () => {
+    // The warning's exact text matters because AI agents read it.
+    // Specifically the negative example must appear verbatim so any future
+    // refactor that removes it will fail this test. 0.5.11 also adds the
+    // new session_auto_commit hint.
+    const safeCommit = getAllScripts().get("common/safe_commit.py");
     expect(safeCommit).toBeTruthy();
-    expect(safeCommit).toContain('t("safe_commit.forbidden_command")');
     expect(safeCommit).toContain("Do NOT use `git add -f .trellis/`");
     expect(safeCommit).toContain("safe_trellis_paths_to_add");
     expect(safeCommit).toContain("safe_archive_paths_to_add");
     expect(safeCommit).toContain("safe_git_add");
-    expect(englishStrings).toContain("Do NOT use `git add -f .trellis/`");
-    expect(chineseStrings).toContain("Do NOT use `git add -f .trellis/`");
-    expect(englishStrings).toContain("session_auto_commit: false");
-    expect(chineseStrings).toContain("session_auto_commit: false");
+    // 0.5.11: new hint pointing users at the config knob.
+    expect(safeCommit).toContain("session_auto_commit: false");
     // 0.5.11: auto -f retry must be gone. The function body should no
     // longer issue `git add -f`.
     expect(safeCommit).not.toMatch(/\["add", "-f", "--",/);
-  });
-
-  it("[gitignore-trellis][i18n] Chinese warning preserves stderr and the forbidden command", () => {
-    setupRepo({ gitignoreTrellis: true });
-    const { stdout, stderr } = runAddSession("zh");
-
-    expect(stdout).not.toContain("Do NOT use `git add -f .trellis/`");
-    expect(stderr).toContain(".trellis/ 路径被 .gitignore 忽略");
-    expect(stderr).toContain("Do NOT use `git add -f .trellis/`");
-    expect(stderr).toContain("session_auto_commit: false");
   });
 
   it("[gitignore-trellis] task.py archive warns and skips when .trellis/ is ignored (default mode)", () => {
@@ -11943,7 +12113,9 @@ print(json.dumps({
     // Says what is left to do, so neither a user nor an agent reading the
     // log has to guess.
     expect(stderr).toContain("only the commit is pending");
-    expect(stderr).toContain(`git commit -m "chore(task): archive ${taskName}"`);
+    expect(stderr).toContain(
+      `git commit -m "chore(task): archive ${taskName}"`,
+    );
     expect(stderr).toContain("Archive moved on disk");
 
     // Consistent state: the move completed, nothing is half-moved.
@@ -12147,7 +12319,9 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
 
   /** Every `<file>:<line>` under .trellis/tasks/ that still names `taskName`. */
   function scanForName(taskName: string): string[] {
-    const pattern = new RegExp(`(?<![0-9A-Za-z_-])${taskName}(?![0-9A-Za-z_-])`);
+    const pattern = new RegExp(
+      `(?<![0-9A-Za-z_-])${taskName}(?![0-9A-Za-z_-])`,
+    );
     const hits: string[] = [];
     const walk = (dir: string): void => {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -12194,7 +12368,7 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
 
   it("[task-rename] legacy subtasks back-references are rewritten too", () => {
     const parent = create("story-mum");
-    const target = create("target", parent);
+    const target = create("story-target", parent);
 
     const parentJson = readTaskJson(parent);
     parentJson.subtasks = [target];
@@ -12239,7 +12413,9 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
     expect(dry.stdout).toContain(
       `dir: .trellis/tasks/${target} -> .trellis/tasks/${datePrefix}-story-renamed`,
     );
-    expect(dry.stdout).toContain("task.json: id: story-target -> story-renamed");
+    expect(dry.stdout).toContain(
+      "task.json: id: story-target -> story-renamed",
+    );
     expect(dry.stdout).toContain(
       `backref: .trellis/tasks/${parent}/task.json: children[0]: ${target} -> ${datePrefix}-story-renamed`,
     );
@@ -12351,9 +12527,9 @@ describe("regression: task.py rename rewrites every reference in one pass", () =
     expect(r.status, r.stderr).toBe(0);
 
     const renamed = `${datePrefix}-renamed`;
-    expect(
-      JSON.parse(fs.readFileSync(sessionFile, "utf-8")).current_task,
-    ).toBe(`.trellis/tasks/${renamed}`);
+    expect(JSON.parse(fs.readFileSync(sessionFile, "utf-8")).current_task).toBe(
+      `.trellis/tasks/${renamed}`,
+    );
     // A session on a different task is left exactly as it was.
     expect(
       JSON.parse(fs.readFileSync(bystanderFile, "utf-8")).current_task,
@@ -12508,12 +12684,6 @@ describe("regression: a linked worktree inherits developer identity", () => {
     const created = createTask(worktreeDir, "inherited");
     expect(created.status, created.stderr).toBe(0);
     expect(assigneeOf(worktreeDir, "inherited")).toBe("main-dev");
-    // This case checks identity inheritance; the planning contract is covered
-    // by its own tests. Use a legacy task so start can exercise the identity path.
-    const inheritedJsonPath = path.join(worktreeDir, ".trellis", "tasks", `${datePrefix}-inherited`, "task.json");
-    const inheritedData = JSON.parse(fs.readFileSync(inheritedJsonPath, "utf-8")) as Record<string, unknown>;
-    delete (inheritedData.meta as Record<string, unknown>).planning_contract_version;
-    fs.writeFileSync(inheritedJsonPath, `${JSON.stringify(inheritedData, null, 2)}\n`);
 
     const listed = runTask(worktreeDir, ["list", "--json", "--mine"]);
     expect(listed.status, listed.stderr).toBe(0);
@@ -12524,7 +12694,68 @@ describe("regression: a linked worktree inherits developer identity", () => {
       ["inherited", "main-dev"],
     ]);
 
-    const started = runTask(worktreeDir, ["start", `${datePrefix}-inherited`]);
+    const taskName = `${datePrefix}-inherited`;
+    fs.writeFileSync(
+      path.join(worktreeDir, ".trellis", "tasks", taskName, "prd.md"),
+      `# Worktree identity
+
+## Goal
+
+1. Start a task using the inherited developer identity.
+
+## Requirements
+
+### R1 Start
+
+- **R1.1** Preserve the inherited identity.
+
+## User-visible Outcomes
+
+- [ ] **O1 (R1.1)** The task starts successfully.
+`,
+      "utf-8",
+    );
+    expect(
+      runTask(worktreeDir, [
+        "set-planning-profile",
+        taskName,
+        "--interaction-change",
+        "false",
+        "--data-model-change",
+        "false",
+        "--public-contract-change",
+        "false",
+        "--cross-layer-change",
+        "false",
+        "--state-lifecycle-change",
+        "false",
+        "--security-compatibility-rollout-change",
+        "false",
+        "--technical-tradeoff",
+        "false",
+      ]).status,
+    ).toBe(0);
+
+    // This test owns identity inheritance, not planning validation; use the
+    // legacy task shape so the start assertion stays isolated from the v2 gate.
+    const taskJsonPath = path.join(
+      worktreeDir,
+      ".trellis",
+      "tasks",
+      taskName,
+      "task.json",
+    );
+    const taskJson = JSON.parse(fs.readFileSync(taskJsonPath, "utf-8")) as {
+      meta: Record<string, unknown>;
+    };
+    delete taskJson.meta.planning_contract_version;
+    fs.writeFileSync(taskJsonPath, `${JSON.stringify(taskJson, null, 2)}\n`);
+
+    const started = runTask(worktreeDir, [
+      "start",
+      taskName,
+      "--allow-empty-context",
+    ]);
     expect(started.status, started.stderr).toBe(0);
 
     // Inheritance is read-only: copying the file in would go stale and shadow

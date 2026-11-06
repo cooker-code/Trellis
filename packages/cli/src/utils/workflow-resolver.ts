@@ -16,7 +16,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
-import { workflowMdTemplate } from "../templates/trellis/index.js";
+import { getWorkflowTemplate } from "../templates/trellis/index.js";
+import { resolveLanguage } from "./i18n.js";
 import {
   TIMEOUTS,
   TEMPLATE_INDEX_URL,
@@ -70,6 +71,8 @@ export interface WorkflowTemplateListing {
 }
 
 export interface WorkflowResolveOptions {
+  /** Target project directory used only for the bundled native locale. */
+  cwd?: string;
   /**
    * Optional marketplace source (giget-style or HTTPS URL).
    * Omitted = use the default marketplace via TEMPLATE_INDEX_URL.
@@ -99,10 +102,10 @@ function nativeListingEntry(): WorkflowTemplateListing {
   };
 }
 
-function nativeResolvedEntry(): ResolvedWorkflowTemplate {
+function nativeResolvedEntry(cwd: string): ResolvedWorkflowTemplate {
   return {
     ...nativeListingEntry(),
-    content: workflowMdTemplate,
+    content: getWorkflowTemplate(resolveLanguage(cwd)),
   };
 }
 
@@ -205,7 +208,7 @@ export async function resolveWorkflowTemplate(
   options: WorkflowResolveOptions = {},
 ): Promise<ResolvedWorkflowTemplate> {
   if (id === NATIVE_WORKFLOW_ID) {
-    return nativeResolvedEntry();
+    return nativeResolvedEntry(options.cwd ?? process.cwd());
   }
 
   let registry: RegistrySource | undefined;

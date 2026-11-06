@@ -25,7 +25,6 @@ import {
   gitignoreTemplate,
   getAllScripts,
   getAllAgents,
-  getConfigYamlTemplate,
   implementAgentTemplate,
   checkAgentTemplate,
   configYamlTemplate,
@@ -164,7 +163,7 @@ describe("trellis template constants", () => {
       "[Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]",
     );
     const pullBasedMarker =
-      "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]";
+      "[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]";
     const pullBasedBlock = platformBlock(implement, pullBasedMarker);
 
     const workflowLabelByPlatform: Partial<Record<AITool, string>> = {
@@ -174,6 +173,7 @@ describe("trellis template constants", () => {
       trae: "Trae",
       grok: "Grok",
       kimi: "Kimi Code",
+      dsh: "DeepSeek Harness",
     };
     // Pi templates keep a pull-based fallback, but workflow 2.1 routes Pi
     // through the extension-backed context path.
@@ -219,6 +219,20 @@ describe("trellis template constants", () => {
     }
     expect(pullBasedBlock).toContain(
       "The pull-based sub-agent definition auto-handles the context load requirement",
+    );
+    expect(workflowMdTemplate).toContain("default continuable background mode");
+    expect(workflowMdTemplate).toContain("native settlement notice");
+    expect(workflowMdTemplate).toContain("optional companion plugin");
+    expect(workflowMdTemplate).toContain("once per dependent child id");
+    expect(workflowMdTemplate).toContain("Without `trellis_wait`");
+    expect(workflowMdTemplate).toContain("run_in_background: false");
+    expect(workflowMdTemplate).toContain(
+      "Never simulate waiting with shell sleep, polling loops",
+    );
+    expect(workflowMdTemplate).not.toContain("Start-Sleep");
+    expect(workflowMdTemplate).toContain("trellis-agent-<role>");
+    expect(workflowMdTemplate).toContain(
+      "on Claude Code: use the Task/Agent tool, never the Skill tool",
     );
     expect(hookAutoBlock).toContain("codex-sub-agent");
     expect(hookAutoBlock).toContain("SubagentStart");
@@ -279,7 +293,6 @@ describe("trellis template constants", () => {
     );
     expect(workflowMdTemplate).toContain("--parent <parent-dir>");
     expect(workflowMdTemplate).toContain("task.py add-subtask <parent> <child>");
-    expect(workflowMdTemplate).toContain("story-<business-short-name>");
     expect(workflowMdTemplate).toContain(
       "start the child that owns the next independently verifiable deliverable",
     );
@@ -386,14 +399,6 @@ describe("getAllAgents", () => {
     expect(agents.get("check.md")).toBe(checkAgentTemplate);
   });
 
-  it("selects Chinese content and keeps locale-neutral output names", () => {
-    const agents = getAllAgents("zh");
-    expect([...agents.keys()]).toEqual(["implement.md", "check.md"]);
-    expect(agents.get("implement.md")).toContain("代码实现专家");
-    expect(agents.get("check.md")).toContain("代码质量审查员");
-    expect(getAllAgents("ja")).toEqual(getAllAgents("en"));
-  });
-
   it("each agent body starts with `---` frontmatter and a matching name field", () => {
     const agents = getAllAgents();
     for (const [file, content] of agents) {
@@ -435,12 +440,5 @@ describe("configYamlTemplate: context_injection section", () => {
     for (const line of lines.slice(start, start + 4)) {
       expect(line.trimStart().startsWith("#")).toBe(true);
     }
-  });
-
-  it("selects the Chinese configuration template with a persistent language", () => {
-    const chineseConfig = getConfigYamlTemplate("zh");
-    expect(chineseConfig).toContain("# Trellis 配置");
-    expect(chineseConfig).toContain("language: zh");
-    expect(getConfigYamlTemplate("ja")).toBe(configYamlTemplate);
   });
 });

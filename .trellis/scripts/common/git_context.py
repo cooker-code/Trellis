@@ -28,6 +28,8 @@ from .packages_context import (
     get_context_packages_text,
     get_context_packages_json,
 )
+from .paths import get_repo_root
+from .spec_match import match_specs_for_file
 from .trellis_config import read_trellis_config
 from .workflow_phase import (
     filter_platform,
@@ -59,7 +61,7 @@ def main() -> None:
     parser.add_argument(
         "--mode",
         "-m",
-        choices=["default", "record", "packages", "phase"],
+        choices=["default", "record", "packages", "phase", "spec"],
         default="default",
         help=t("context.arg_mode"),
     )
@@ -70,6 +72,10 @@ def main() -> None:
     parser.add_argument(
         "--platform",
         help=t("context.arg_platform"),
+    )
+    parser.add_argument(
+        "--file",
+        help=t("context.arg_file"),
     )
 
     args = parser.parse_args()
@@ -97,6 +103,32 @@ def main() -> None:
             )
             content = filter_platform(content, effective)
         print(content, end="")
+    elif args.mode == "spec":
+        if not args.file:
+            parser.error(t("context.file_required_with_spec"))
+        matches = match_specs_for_file(get_repo_root(), args.file)
+        if args.json:
+            print(
+                json.dumps(
+                    {
+                        "file": args.file,
+                        "matches": [
+                            {
+                                "path": match.rel_path,
+                                "description": match.description,
+                            }
+                            for match in matches
+                        ],
+                    },
+                    indent=2,
+                    ensure_ascii=False,
+                )
+            )
+        elif matches:
+            for match in matches:
+                print(f"{match.rel_path} — {match.description or '(no description)'}")
+        else:
+            print(t("context.no_matching_specs", file=args.file))
     else:
         if args.json:
             output_json()

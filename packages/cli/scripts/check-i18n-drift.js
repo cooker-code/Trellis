@@ -535,7 +535,9 @@ function collectHumanFacingEnglishLines(content) {
   let activeFenceLanguage = null;
   let activeFenceDelimiter = null;
 
-  for (const line of content.split(/\r?\n/)) {
+  // HTML comments carry machine-managed boundaries such as
+  // `prd-contract:START`; they are not user-facing English prose.
+  for (const line of content.replace(HTML_COMMENT_RE, "").split(/\r?\n/)) {
     const fence = /^\s*(`{3,}|~{3,})([^\n]*)$/.exec(line);
     if (fence) {
       const delimiter = fence[1];
@@ -666,11 +668,7 @@ export function checkChineseWorkflowCompleteness(content, englishContent = "") {
     const copiedLines = content
       .split(/\r?\n/)
       .map((line) => line.trim())
-      .filter(
-        (line) =>
-          humanFacingEnglishLines.has(line) &&
-          !/^<!-- prd-contract:(?:START|END) -->$/.test(line),
-      );
+      .filter((line) => humanFacingEnglishLines.has(line));
     if (copiedLines.length > 0) {
       diagnostics.push({
         category: "translation completeness",

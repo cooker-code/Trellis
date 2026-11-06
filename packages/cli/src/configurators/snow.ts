@@ -20,6 +20,7 @@
  */
 
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import {
   getAllAgents,
   getAllHooks,
@@ -67,7 +68,9 @@ function collectSnowStaticFiles(): Map<string, string> {
 /**
  * The Snow CLI file set — written at init and diffed by `trellis update`.
  */
-export function collectSnowTemplates(): Map<string, string> {
+export function collectSnowTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const config = AI_TOOLS.snow;
   const ctx = config.templateContext;
   const files = new Map<string, string>();
@@ -75,13 +78,13 @@ export function collectSnowTemplates(): Map<string, string> {
   // hasHooks=true → resolveAllAsSkills drops trellis-start.
   for (const [filePath, content] of collectSkillTemplates(
     ".snow/skills",
-    resolveAllAsSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveAllAsSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
 
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     const body = replacePythonCommandLiterals(cmd.content);
     files.set(
       `.snow/commands/trellis-${cmd.name}.json`,

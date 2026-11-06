@@ -1,10 +1,10 @@
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { AI_TOOLS } from "../types/ai-tools.js";
-import { getOpenCodeTemplatePath } from "../templates/extract.js";
-import { toPosix } from "../utils/posix.js";
 import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
-import { selectLocalizedTemplateFiles } from "../templates/template-utils.js";
+import { getOpenCodeTemplatePath } from "../templates/extract.js";
+import { getSharedHookScriptsForPlatform } from "../templates/shared-hooks/index.js";
+import { toPosix } from "../utils/posix.js";
 import {
   collectSkillTemplates,
   replacePythonCommandLiterals,
@@ -53,41 +53,26 @@ function walkOpenCodeTemplateDir(
 
   function walk(relDir: string): void {
     const absDir = path.join(sourcePath, relDir);
-    const entries = readdirSync(absDir).sort();
-    const localizedAgents =
-      toPosix(relDir) === "agents"
-        ? new Map(
-            selectLocalizedTemplateFiles(entries, ".md", language).map(
-              ({ logicalFile, sourceFile }) => [sourceFile, logicalFile],
-            ),
-          )
-        : null;
-
-    for (const entry of entries) {
+    for (const entry of readdirSync(absDir)) {
       if (shouldExclude(entry)) continue;
+      if (entry.endsWith(".zh.md") && language !== "zh") continue;
       const absEntry = path.join(absDir, entry);
-      const sourceRelEntry = relDir ? path.join(relDir, entry) : entry;
+      const logicalEntry = entry.endsWith(".zh.md")
+        ? entry.replace(/\.zh\.md$/, ".md")
+        : entry;
+      const relEntry = relDir ? path.join(relDir, logicalEntry) : logicalEntry;
       const stat = statSync(absEntry);
       if (stat.isDirectory()) {
         // Skip commands/ — that's sourced from common/ templates, not the
         // opencode/ dir. Including both paths would double-write.
-        if (sourceRelEntry === "commands") continue;
-        walk(sourceRelEntry);
+        if (relEntry === "commands") continue;
+        walk(relEntry);
       } else {
-        let logicalEntry = entry;
-        if (localizedAgents && entry.endsWith(".md")) {
-          const selectedLogicalEntry = localizedAgents.get(entry);
-          if (!selectedLogicalEntry) continue;
-          logicalEntry = selectedLogicalEntry;
-        }
-        const logicalRelEntry = relDir
-          ? path.join(relDir, logicalEntry)
-          : logicalEntry;
         const content = readFileSync(absEntry, "utf-8");
         // Map keys are logical paths used as cross-platform hash keys / lookup
         // keys downstream. Always POSIX, regardless of host OS.
         files.set(
-          toPosix(path.join(".opencode", logicalRelEntry)),
+          toPosix(path.join(".opencode", relEntry)),
           replacePythonCommandLiterals(content),
         );
       }
@@ -105,6 +90,12 @@ export function collectOpenCodeTemplates(
   language: SupportedLanguage = DEFAULT_LANGUAGE,
 ): Map<string, string> {
   const files = walkOpenCodeTemplateDir(language);
+  for (const hook of getSharedHookScriptsForPlatform("opencode")) {
+    files.set(
+      `.opencode/hooks/${hook.name}`,
+      replacePythonCommandLiterals(hook.content),
+    );
+  }
   const ctx = AI_TOOLS.opencode.templateContext;
   for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.opencode/commands/trellis/${cmd.name}.md`, cmd.content);

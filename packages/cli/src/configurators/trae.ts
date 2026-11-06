@@ -34,10 +34,13 @@ export function collectTraeTemplates(
     language,
     (filePath, content) => {
       const name = path.basename(filePath, ".md");
-      return wrapWithCommandFrontmatter(name, content);
+      return wrapWithCommandFrontmatter(name, content, language);
     },
   );
-  for (const agent of applyPullBasedPreludeMarkdown(getAllAgents(), language)) {
+  for (const agent of applyPullBasedPreludeMarkdown(
+    getAllAgents(language),
+    language,
+  )) {
     files.set(`.trae/agents/${agent.name}.md`, agent.content);
   }
   for (const [k, v] of collectSharedHooks(".trae/hooks", "trae")) {

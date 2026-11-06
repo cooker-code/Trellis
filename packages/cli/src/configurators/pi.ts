@@ -15,7 +15,7 @@ import {
 } from "../templates/pi/index.js";
 
 function resolvePiCommands(
-  language: SupportedLanguage = DEFAULT_LANGUAGE,
+  language: SupportedLanguage,
 ): ReturnType<typeof resolveCommands> {
   const ctx = AI_TOOLS.pi.templateContext;
   const commands = resolveCommands(ctx, language);

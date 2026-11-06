@@ -219,7 +219,14 @@ describe("distributed Python i18n", () => {
     );
     const created = runScript(
       "task.py",
-      ["create", "测试任务", "--description", "验证中文任务创建", "--slug", "stable-path"],
+      [
+        "create",
+        "测试任务",
+        "--description",
+        "验证中文任务创建",
+        "--slug",
+        "stable-path",
+      ],
       { TRELLIS_LANGUAGE: "zh" },
     );
     expect(created.status).toBe(0);
@@ -263,7 +270,14 @@ describe("distributed Python i18n", () => {
 
     const created = runScript(
       "task.py",
-      ["create", "Hook lifecycle", "--description", "Verify lifecycle hooks", "--slug", "hook-lifecycle"],
+      [
+        "create",
+        "Hook lifecycle",
+        "--description",
+        "Verify localized lifecycle hooks",
+        "--slug",
+        "hook-lifecycle",
+      ],
       env,
     );
     expect(created.status).toBe(0);
@@ -365,7 +379,14 @@ describe("distributed Python i18n", () => {
 
     const created = runScript(
       "task.py",
-      ["create", "Failing hook", "--description", "Verify hook failures", "--slug", "failing-hook"],
+      [
+        "create",
+        "Failing hook",
+        "--description",
+        "Verify a failing localized hook is isolated",
+        "--slug",
+        "failing-hook",
+      ],
       { TRELLIS_CONTEXT_ID: "python-i18n-failing-hook" },
     );
 

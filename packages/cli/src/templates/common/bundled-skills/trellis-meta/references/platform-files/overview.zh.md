@@ -5,7 +5,7 @@ Trellis 将相同的本地架构连接到不同的 AI 工具。 `.trellis/` 存�
 当本地 AI 修改 Trellis 时，它应该首先区分两个文件类别：
 
 - **共享文件**：`.trellis/workflow.md`、`.trellis/tasks/`、`.trellis/spec/`、`.trellis/scripts/`。
-- **平台文件**：`.claude/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、 `.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.kilocode/`、`.agent/`、`.windsurf/` 和类似目录。
+- **平台文件**：`.claude/`、`.snow/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、`.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.trae/`、`.kilocode/`、`.agent/`、`.devin/`、`.reasonix/`、`.zcode/`、`.kimi-code/`、`.dsh/` 和类似目录。
 
 平台文件不存储业务状态。他们让相应的AI工具读取Trellis状态，调用Trellis脚本，并加载Trellis skills/agents/hooks。
 

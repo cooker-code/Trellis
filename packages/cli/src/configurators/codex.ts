@@ -193,14 +193,16 @@ export function collectCodexTemplates(
  */
 export async function configureCodex(
   cwd: string,
-  language: SupportedLanguage = DEFAULT_LANGUAGE,
+  options?: { language?: SupportedLanguage },
 ): Promise<void> {
   // Build map → post-process map → write. Rendered up front so the preserved
   // user keys are grafted onto exactly the bytes `trellis update` compares
   // against — update.ts runs preserveCodexAgentModelKeys over its already
   // rendered map too, and the two must agree. writeTemplateMap re-renders,
   // which is a no-op (replacePythonCommandLiterals is idempotent).
-  const files = renderTemplateMap(collectCodexTemplates(language));
+  const files = renderTemplateMap(
+    collectCodexTemplates(options?.language ?? DEFAULT_LANGUAGE),
+  );
   preserveCodexAgentModelKeys(cwd, files);
   await writeTemplateMap(cwd, files);
 

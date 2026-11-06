@@ -1,3 +1,7 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   SHARED_HOOKS_BY_PLATFORM,
@@ -16,6 +20,7 @@ const ALL_HOOK_FILES = [
   "inject-shell-session-context.py",
   "inject-workflow-state.py",
   "inject-subagent-context.py",
+  "inject-spec-context.py",
 ] as const;
 
 const EMPTY_EXCEPT_PASS_RE = /except[^\n]*:\n\s*pass\s*$/m;
@@ -23,9 +28,7 @@ const EMPTY_EXCEPT_PASS_RE = /except[^\n]*:\n\s*pass\s*$/m;
 describe("shared-hooks capability table", () => {
   it("every capability-table entry names a real shared-hook file", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
       for (const hook of hooks) {
         expect(
           realFiles.has(hook),
@@ -51,9 +54,7 @@ describe("shared-hooks capability table", () => {
   it("statusline.py is not distributed by default", () => {
     const realFiles = new Set(getSharedHookScripts().map((h) => h.name));
     expect(realFiles.has("statusline.py")).toBe(false);
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
       expect(
         (hooks as readonly string[]).includes("statusline.py"),
         `${platform} must not install the generated statusline.py hook by default`,
@@ -65,9 +66,7 @@ describe("shared-hooks capability table", () => {
     // Codex uses SubagentStart.additionalContext; these remaining platforms
     // are class-2 and load their context from an agent-definition prelude.
     const class2 = new Set(["copilot", "gemini", "qoder", "trae"]);
-    for (const [platform, hooks] of Object.entries(
-      SHARED_HOOKS_BY_PLATFORM,
-    )) {
+    for (const [platform, hooks] of Object.entries(SHARED_HOOKS_BY_PLATFORM)) {
       const has = hooks.includes("inject-subagent-context.py");
       if (class2.has(platform))
         expect(
@@ -79,6 +78,15 @@ describe("shared-hooks capability table", () => {
     expect(SHARED_HOOKS_BY_PLATFORM.codex).toContain(
       "inject-subagent-context.py",
     );
+  });
+
+  it("inject-spec-context.py is distributed to Claude Code, Codex, and OpenCode", () => {
+    const providers = Object.entries(SHARED_HOOKS_BY_PLATFORM)
+      .filter(([, hooks]) => hooks.includes("inject-spec-context.py"))
+      .map(([platform]) => platform)
+      .sort();
+
+    expect(providers).toEqual(["claude", "codex", "opencode"]);
   });
 
   it("codex + copilot do not take the shared session-start.py (they bundle their own)", () => {
@@ -218,15 +226,81 @@ describe("shared-hooks capability table", () => {
     const sessionStart = getSharedHookScripts().find(
       (h) => h.name === "session-start.py",
     );
-    expect(sessionStart, "session-start.py is missing from shared-hooks/").toBeDefined();
+    expect(
+      sessionStart,
+      "session-start.py is missing from shared-hooks/",
+    ).toBeDefined();
     const content = sessionStart ? sessionStart.content : "";
     expect(content).toContain("<trellis-workflow>");
     expect(content).toContain("Task context order");
     expect(content).toContain("jsonl entries -> `prd.md`");
-    expect(content).toContain("Lightweight task can request start review with PRD-only");
+    expect(content).toContain(
+      "Lightweight task can request start review with PRD-only",
+    );
     expect(content).toContain("complex task must add");
     expect(content).not.toContain("Status: READY");
     expect(content).not.toContain("<workflow>");
+  });
+
+  it("extracts compact English and Chinese indexes while preserving task workflow resolution", () => {
+    const sessionStart = getSharedHookScripts().find(
+      (hook) => hook.name === "session-start.py",
+    );
+    if (!sessionStart) throw new Error("session-start.py is missing");
+
+    const root = mkdtempSync(join(tmpdir(), "trellis-shared-session-start-"));
+    try {
+      const hookPath = join(root, "session-start.py");
+      const scriptsDir = join(root, ".trellis", "scripts", "common");
+      const workflowsDir = join(root, ".trellis", "workflows");
+      mkdirSync(scriptsDir, { recursive: true });
+      mkdirSync(workflowsDir, { recursive: true });
+      writeFileSync(hookPath, sessionStart.content, "utf-8");
+      writeFileSync(join(scriptsDir, "__init__.py"), "", "utf-8");
+      writeFileSync(
+        join(scriptsDir, "workflow_selection.py"),
+        [
+          "from pathlib import Path",
+          "def resolve_workflow_md(root, input_data, platform=None):",
+          "    return root / '.trellis' / 'workflows' / 'task-pinned.md'",
+          "",
+        ].join("\n"),
+        "utf-8",
+      );
+      writeFileSync(
+        join(root, "english.md"),
+        "## Phase Index\nEnglish compact\n[workflow-state:no_task]\nstate\n[/workflow-state:no_task]\n## Phase 1: Plan\nDetailed step\n",
+        "utf-8",
+      );
+      writeFileSync(
+        join(workflowsDir, "task-pinned.md"),
+        "## 阶段索引\n中文紧凑内容\n[workflow-state:no_task]\n状态\n[/workflow-state:no_task]\n## 阶段 1：规划\n详细步骤\n",
+        "utf-8",
+      );
+
+      const probe = [
+        "import importlib.util, json, pathlib",
+        `root = pathlib.Path(${JSON.stringify(root)})`,
+        `spec = importlib.util.spec_from_file_location('hook', ${JSON.stringify(hookPath)})`,
+        "hook = importlib.util.module_from_spec(spec)",
+        "spec.loader.exec_module(hook)",
+        "pinned = hook._resolve_workflow_md(root, {'session_id': 'test'})",
+        "print(json.dumps({'english': hook._build_workflow_overview(root / 'english.md'), 'chinese': hook._build_workflow_overview(pinned), 'pinned': str(pinned)}, ensure_ascii=False))",
+      ].join("; ");
+      const python = process.platform === "win32" ? "python" : "python3";
+      const result = JSON.parse(
+        execFileSync(python, ["-c", probe], { encoding: "utf-8" }),
+      ) as { english: string; chinese: string; pinned: string };
+
+      expect(result.english).toContain("## Phase Index");
+      expect(result.english).not.toContain("Detailed step");
+      expect(result.chinese).toContain("## 阶段索引");
+      expect(result.chinese).toContain("中文紧凑内容");
+      expect(result.chinese).not.toContain("详细步骤");
+      expect(result.pinned).toBe(join(workflowsDir, "task-pinned.md"));
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
   });
 
   it("generated session and workflow-state hooks document fail-open exception suppression", () => {

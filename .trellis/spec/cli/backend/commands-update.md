@@ -1,3 +1,9 @@
+---
+name: commands-update
+description: "Update pipeline: flags, plan composition, migration trigger semantics, apply phase, idempotency, boundaries with migrations.md"
+paths:
+  - packages/cli/src/commands/update.ts
+---
 # `trellis update` Command
 
 How `trellis update` upgrades a user project's bundled Trellis assets (Python scripts, workflow.md, AGENTS.md, platform configs) from the version recorded in `.trellis/.version` to the version of the installed CLI.
@@ -51,7 +57,7 @@ interface UpdateOptions {
 }
 ```
 
-`language` is the one-shot source-template locale selected by `trellis update --language <code>`; it overrides the project configuration for that run.  A successful explicit update writes the localized `config.yaml`, whose `language` value becomes the locale used by later updates without the flag.
+`language` is the one-shot source-template locale selected by `trellis update --language <code>`. It overrides project configuration for that run; a successful update writes localized `config.yaml`, whose `language` value applies to later flag-less updates.
 
 Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but the code does not assert mutual exclusivity. They are checked in priority order in `commands/update.ts:promptConflictResolution`. `force` also doubles as "non-interactive" — it skips the global `Proceed?` confirm in `commands/update.ts:update`.
 
@@ -68,26 +74,18 @@ Note that `force` / `skipAll` / `createNew` are mutually exclusive in spirit but
 | Python scripts under `.trellis/scripts/` | `templates/trellis/index.ts:getAllScripts` |
 | `.trellis/config.yaml` | `templates/trellis/index.ts:getConfigYamlTemplate(language)` |
 | `.trellis/.gitignore` | `templates/trellis/index.ts:gitignoreTemplate` |
-| `.trellis/workflow.md` | `templates/trellis/index.ts:workflowMdTemplate` (whole-file hash-gated, see below) |
+| `.trellis/workflow.md` | `templates/trellis/index.ts:getWorkflowTemplate(language)` (whole-file hash-gated, see below) |
 | Root `AGENTS.md` | `commands/update.ts:buildAgentsMdTemplate` (managed-block merge) |
 | Per-platform files | `configurators/index.ts:collectPlatformTemplates` for each detected platform via `configurators/index.ts:getConfiguredPlatforms` |
 | `.claude/settings.json` `statusLine` | preserved through `commands/update.ts:preserveExistingClaudeStatusLine` |
 
 ### Localized core templates
 
-The core `.trellis/` templates use `templates/trellis/index.ts:getLocalizedTemplate`.  For a requested locale it reads a sibling file with the locale before the final extension, such as `config.zh.yaml`, `workflow.zh.md`, `agents/check.zh.md`, and `agents/implement.zh.md`.  If a localized source file is absent, it returns the English template; unsupported locales therefore never cause an update failure.
+`templates/trellis/index.ts:getLocalizedTemplate` selects a sibling source such as `config.zh.yaml`, `workflow.zh.md`, `agents/check.zh.md`, or `agents/implement.zh.md`; a missing sidecar falls back to English without failing update. `getAllAgents(language)` always returns locale-neutral destination names (`check.md`, `implement.md`): suffixes belong only to source files, never installed paths or manifest keys.
 
-`getAllAgents(language)` always returns the locale-neutral target names `check.md` and `implement.md`.  The locale suffix belongs only to source templates: projects must never receive `check.zh.md` or gain locale-specific manifest keys.  `collectTemplateFiles` must pass the resolved language both to `getAllAgents(language)` and `getConfigYamlTemplate(language)` so init and update hash the exact same target bytes.
+`collectTemplateFiles` must pass the single resolved language to workflow, config, agents, and every platform collector. A valid `--language zh` therefore lands Chinese content at the ordinary target paths; invalid explicit values warn and select English. A user-modified target remains subject to ordinary conflict policy (`--force`, skip, or `.new`), never locale-specific path handling.
 
-#### Localized update contract
-
-1. **Scope / Trigger** — A project selects a locale from `.trellis/config.yaml`, `TRELLIS_LANGUAGE`, or `trellis update --language`; source assets need a translated core prompt/configuration while paths remain stable.
-2. **Signatures** — `getConfigYamlTemplate(language?: string): string`; `getAllAgents(language?: string): Map<string, string>`; `UpdateOptions.language?: string`.
-3. **Contracts** — English is the fallback.  A valid explicit `--language zh` emits Chinese config and agent content; the generated config records `language: zh`, making a later flag-less update stay Chinese.
-4. **Validation & Error Matrix** — Missing `*.zh.*` source -> English fallback; invalid explicit language -> CLI warning then default locale; a user-modified target file -> normal conflict policy (`--force`, skip, or `.new`), never a locale-specific path.
-5. **Good / Base / Bad Cases** — Good: `zh` writes Chinese content to `.trellis/agents/check.md`; Base: `en` returns existing English bytes; Bad: writing `.trellis/agents/check.zh.md` or hashing it as a separate target.
-6. **Tests Required** — Unit-test localized lookup plus fallback; integration-test init and forced update for config and both agents; assert manifest keys use target paths only and that a subsequent no-flag update preserves `zh`.
-7. **Wrong vs Correct** — Wrong: choose Chinese only for `workflow.md` while agents/config always use English.  Correct: thread one resolved language through workflow, config, agents, and their hash collection.
+Tests for locale changes must cover per-file fallback, locale-neutral manifest keys, init/forced-update of config and agents, and a later flag-less update retaining `zh`.
 
 Platforms are auto-discovered by directory existence in `cwd`. There is one exception: if `commands/update.ts:needsCodexUpgrade` returns true (legacy Trellis tracked `.agents/skills/` but no `.codex/` exists yet), `commands/update.ts:update` passes `extraPlatforms: new Set(["codex"])` to force Codex template collection so the upgrade can create `.codex/`.
 
@@ -298,7 +296,7 @@ What's unique to update:
 - npm-version advisory check (init has no remote check today).
 - Migration task generation.
 
-A first init assumes a fresh slate and replaces the hash manifest with the paths it actually wrote. A full re-init is still gated by `--force` / `--skip-existing`, but hash seeding must call `initializeHashes(..., { merge: true })`: byte-identical Trellis-owned files are intentionally absent from the write recorder, so replacing the manifest would silently drop their ownership hashes and make later locale/update changes look user-modified. Re-init merges existing hashes and overlays hashes for files it did rewrite; update remains the command that performs hash-based conflict classification.
+A first init assumes a fresh slate and replaces the hash manifest with paths it actually wrote. Full re-init remains gated by `--force` / `--skip-existing`, but hash seeding uses `initializeHashes(..., { merge: true })`: byte-identical managed files are absent from the write recorder, so replacing the manifest would drop their ownership hashes and make later locale/update changes look user-modified. Re-init merges existing hashes and overlays hashes for rewritten files; update remains the command that performs hash-based conflict classification.
 
 ---
 

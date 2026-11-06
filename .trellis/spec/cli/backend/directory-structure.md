@@ -410,7 +410,7 @@ Packages that received a remote template download (tracked via `remoteSpecPackag
 - Use `.md.txt` or `.yaml.txt` for template files
 - Update dogfooding sources (`.cursor/`, `.claude/`, `.trellis/scripts/`) when making changes
 - Always use `python3` explicitly when documenting script invocation (Windows compatibility)
-- For locale-variant templates, use parallel-suffix files (`workflow.zh.md` next to `workflow.md`) and let the aggregation layer pick by locale; landed file name is always suffix-stripped
+- For locale-variant templates, use parallel-suffix files (`workflow.zh.md` beside `workflow.md`); selection happens in the aggregation layer and the landed name stays suffix-stripped
 
 ### DON'T
 
@@ -418,8 +418,8 @@ Packages that received a remote template download (tracked via `remoteSpecPackag
 - Don't duplicate content between templates and dogfooding sources
 - Don't put project-specific content in generic templates
 - Don't use dogfooding for spec/ (users fill these in)
-- Don't ship locale-variant templates as top-level `const readTemplate(...)` — they freeze at module load and cannot be re-resolved by locale. Use a `getXxxTemplate(locale)` function (see Design Decision below)
-- Don't change the `.template-hashes.json` key to include locale suffix — keys must stay locale-agnostic landed paths so `analyzeChanges` / `manifest-prune` / `uninstall` keep working unchanged
+- Don't freeze locale variants in a top-level `const readTemplate(...)`; use a `getXxxTemplate(locale)` function
+- Don't add locale suffixes to `.template-hashes.json` keys; collectors, manifest pruning, uninstall, and migrations consume locale-neutral landed paths
 
 ---
 
@@ -534,147 +534,18 @@ const destDir = INSTALL_PATHS[template.type] || INSTALL_PATHS.spec;
 2. Add templates to `index.json` with new type
 3. No code changes needed for download logic
 
-### i18n: Parallel-Suffix Templates with Source-Layer Picking
+### i18n: parallel source sidecars, locale-neutral destinations
 
-**Context**: Need to ship Chinese (and future) translations of `workflow.md`, `agents/*.md`, `common/{commands,skills}/*.md` etc. while staying mergeable with the upstream English-only repo and keeping `.template-hashes.json` / `analyzeChanges` / `uninstall` semantics unchanged.
+Translations are parallel source files, not a second installed directory tree. For example, `workflow.zh.md` is selected for the logical source `workflow.md` when the locale is `zh`, but the project always receives `.trellis/workflow.md`. The same rule applies to agents, common commands/skills, bundled skills, platform assets, and spec templates.
 
-**Options Considered**:
-1. Branch strategy (`i18n-zh` branch) — zero CLI change, but every user has to maintain the fork themselves; fails the "config switch" requirement.
-2. Separate `i18n/zh/` mirror tree — central, but doubles directory maintenance and a misnamed mirror file ships silently.
-3. Parallel-suffix files (`workflow.zh.md` next to `workflow.md`, same directory) — chosen.
-4. Runtime locale lookup (read `.zh.md` from the live `.trellis/` instead of the source) — would require every platform integration (`.claude/`, `.codex/`, `.cursor/` …) to know about locale. Rejected.
+The unsuffixed English source is the canonical inventory and destination definition. A localized sidecar may replace content only; an orphan sidecar must create no landed file. Missing translations silently use English. This retains stable update/uninstall/hash behavior and lets locale support coexist with upstream English template changes rather than declaring English files immutable.
 
-**Decision**: Translations live as parallel-suffix files in the source templates. The aggregation layer (`templates/trellis/index.ts`, `templates/common/index.ts`) picks the file by locale and **lands it under the suffix-stripped name**. Landing path stays English-only — every downstream consumer (configurators, file-writer, hash tracker, manifest-prune, uninstall, migrations) is locale-blind.
+Locale resolution occurs once at init/update entry and follows:
 
-**Example layout**:
-```
-packages/cli/src/templates/trellis/
-├── workflow.md          ← English source (unchanged forever; mergeable with upstream)
-├── workflow.zh.md       ← Chinese translation (parallel; safe to add/remove)
-└── agents/
-    ├── implement.md
-    └── implement.zh.md  ← optional; missing → silent fallback to English
+```text
+--language flag > TRELLIS_LANGUAGE > config.yaml: language > en
 ```
 
-**Resolution rule** (applied in `templates/trellis/index.ts` / `templates/common/index.ts`):
-```ts
-function pickByLocale(stem: string, ext: string, locale: string): string {
-  if (locale !== "en") {
-    const localized = readTemplateOrUndefined(`${stem}.${locale}${ext}`);
-    if (localized !== undefined) return localized;
-    // fall through — silently fall back to English (R1: must not throw)
-  }
-  return readTemplate(`${stem}${ext}`);
-}
-```
+The resolved `SupportedLanguage` must be passed to both `configurePlatform()` and `collectPlatformTemplates()`; corresponding paths must contain byte-identical content. Caches are keyed by locale, so an `en → zh → en` run cannot leak Chinese bytes into English output. Compound template suffixes preserve semantic extension order (`index.zh.md.txt` selects logical `index.md.txt`).
 
-**Hash key contract**: `.template-hashes.json` key is **always** the suffix-stripped landed path (e.g. `.trellis/workflow.md`). Hash value is SHA256 of the **landed content** — which means the recorded hash naturally tracks the active locale. Switching locale + rerunning sync rewrites the hash; `analyzeChanges` and `manifest-prune` remain unmodified.
-
-**Why this works**:
-- ✅ Upstream `git merge` never conflicts — English originals are untouched.
-- ✅ Missing translation falls back silently to English without raising.
-- ✅ Existing `analyzeChanges`, `manifest-prune`, `uninstall`, migrations are zero-modified.
-- ⚠️ Locale switch requires re-running `trellis init` / `trellis update` — hash changes are expected, not user-modification.
-
-**Locale resolution priority** (single rule, mirrored on TS and Python):
-```
---language flag  >  TRELLIS_LANGUAGE env  >  config.yaml: language  >  "en"
-```
-The TS-side flag handler sets `process.env.TRELLIS_LANGUAGE` so the Python scripts inherit through the same priority chain. An explicitly supplied invalid `--language` value remains authoritative: warn to stderr, set the run locale to `"en"`, and do not continue to env/config. Invalid env/config values also degrade to `"en"`; locale errors never raise.
-
-### Scenario: Locale-Aware Template Aggregation
-
-#### 1. Scope / Trigger
-
-Apply this contract whenever a locale sidecar is added to common commands/skills, bundled skills, physical platform agents, generated descriptions/preludes, or `*.md.txt` spec templates. Locale selection must happen before configurators construct landed paths or hashes.
-
-#### 2. Signatures
-
-```ts
-selectLocalizedTemplateFiles(files, semanticSuffix, language)
-getCommandTemplates(language)
-getSkillTemplates(language)
-getBundledSkillTemplates(language)
-getSpecTemplateContent(englishRelativePath, language)
-configurePlatform(platformId, cwd, language)
-collectPlatformTemplates(platformId, language)
-```
-
-`semanticSuffix` is explicit so compound suffixes resolve as `foo.zh.md.txt`, not `foo.md.zh.txt`. `PlatformFunctions.configure` and `collectTemplates` both receive the same `SupportedLanguage`.
-
-#### 3. Contracts
-
-- Unsuffixed English files define the canonical logical inventory and destination paths.
-- A locale sidecar may replace content only; an orphan sidecar must never create a landed file.
-- Missing translations fall back per file (or per description key) to English.
-- Caches are keyed by locale; `en -> zh -> en` in one process must return the original English bytes.
-- `configurePlatform()` and `collectPlatformTemplates()` must receive the same resolved locale and return byte-identical content for corresponding paths.
-- Spec templates are localized during init/re-init only; update must preserve user-owned `.trellis/spec/` content.
-- Python messages resolve locale at each process start; changing Python output language does not require template materialization.
-
-#### 4. Validation & Error Matrix
-
-| Condition | Required behavior |
-|---|---|
-| `foo.zh.md` exists beside `foo.md`, locale `zh` | Read Chinese bytes, land as `foo.md` |
-| `foo.zh.md` is missing | Read exact English bytes without warning/error |
-| Orphan `foo.zh.md` has no English canonical file | Ignore it; create no destination |
-| Compound `index.zh.md.txt` exists | Select it for logical `index.md.txt` |
-| Explicit `--language ja` | Warn once and select `en` immediately |
-| Locale switches in one process | Use locale-keyed cache entries; no cross-locale leakage |
-| Configure/collect content differs | Test failure; update hashes would churn |
-
-#### 5. Good / Base / Bad Cases
-
-- Good: `resolveLanguage(cwd)` runs once at init/update entry, and the resulting `SupportedLanguage` is passed through every configurator/collector.
-- Base: `language=en` selects canonical files and remains byte-compatible with the upstream English-only behavior.
-- Bad: a platform reader enumerates every `*.md`, causing both `agent.md` and `agent.zh.md` to land, or a collector defaults to English while configure writes Chinese.
-
-#### 6. Tests Required
-
-- Dynamic canonical-to-sidecar inventories for every localized source family.
-- Per-file fallback and orphan-sidecar rejection.
-- Compound suffix selection and unsuffixed destination assertions.
-- `en -> zh -> en` cache-isolation test.
-- Configure/collect byte parity for every platform.
-- Init/update integration covering locale switch, hash refresh, user-modification protection, and same-locale idempotence.
-- Translation completeness checks that inspect headings, tables, lists, comments, and human-facing fenced examples; mixed English prose must not pass merely because the same unit contains one Chinese character.
-
-#### 7. Wrong vs Correct
-
-```ts
-// Wrong: independently resolve/default locale in each layer.
-await configurePlatform(platformId, cwd);            // writes English
-collectPlatformTemplates(platformId, "zh");          // hashes Chinese
-
-// Correct: resolve once and propagate the same typed value.
-const language = resolveLanguage(cwd);
-await configurePlatform(platformId, cwd, language);
-collectPlatformTemplates(platformId, language);
-```
-
-### i18n Common Mistake: Top-level `const` Template Cannot Be Locale-Aware
-
-**Symptom**: After adding `workflow.zh.md`, the file lands but the content is still English. Tests pass for `getWorkflowTemplate("zh")` but the actual init/update path still ships English.
-
-**Cause**: `templates/trellis/index.ts` originally exported `workflowMdTemplate` as a top-level `const` (`const workflowMdTemplate = readTemplate("workflow.md")`). The value freezes at module load — by the time `init.ts` resolves the locale, the const has already been computed against the English source.
-
-**Fix**: Convert any locale-variant template from a top-level `const readTemplate(...)` to a function `getXxxTemplate(locale)` and update **every** import site:
-
-```ts
-// Wrong — frozen at module load
-export const workflowMdTemplate = readTemplate("workflow.md");
-
-// Correct — resolved at call site
-const cache = new Map<string, string>();
-export function getWorkflowTemplate(locale: string = "en"): string {
-  if (cache.has(locale)) return cache.get(locale)!;
-  let content: string | undefined;
-  if (locale !== "en") content = readTemplateOrUndefined(`workflow.${locale}.md`);
-  content ??= readTemplate("workflow.md");
-  cache.set(locale, content);
-  return content;
-}
-```
-
-**Prevention**: When introducing locale variants, grep for **every** top-level template read and every filesystem-driven aggregator. Locale-aware sources must be functions keyed by `SupportedLanguage`, not frozen constants. The current propagation surface includes workflow, common commands/skills/descriptions/preludes, recursive bundled skills, physical Markdown/JSON/TOML agents, spec `*.md.txt` templates, all platform configurators, and update collectors. Add configure/collect byte-parity coverage whenever this surface grows.
+Required coverage for new localized families includes canonical/sidecar inventory, missing and orphan fallback, compound suffixes, locale cache isolation, configure/collect parity, init/update hash refresh, and translation completeness for human-facing prose.

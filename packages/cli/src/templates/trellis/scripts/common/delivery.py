@@ -202,16 +202,35 @@ def delivery_status(task_input: str | None) -> dict[str, object]:
         result["next_action"] = "inspect_local_git_state"
         return result
     base_is_ancestor = _is_ancestor(repo_root, base_head, feature_head)
-    rc, merge_preview, _ = run_git(["merge-tree", base_head, feature_head], cwd=repo_root, timeout=5)
-    conflict = rc != 0 or "<<<<<<<" in merge_preview
-    state = "integration_blocked" if conflict else "integration_pending"
+    # ``cmd_deliver`` deliberately uses ``git merge --ff-only``.  A clean
+    # three-way merge is not sufficient permission to offer local delivery:
+    # a diverged base would make --ff-only fail, and silently switching to an
+    # ordinary merge would widen the explicitly authorized operation.
+    if base_is_ancestor is not True:
+        rc, merge_preview, _ = run_git(
+            ["merge-tree", base_head, feature_head], cwd=repo_root, timeout=5
+        )
+        conflict = rc != 0 or "<<<<<<<" in merge_preview
+        result["integration"] = {
+            "state": "integration_blocked",
+            "ahead": None,
+            "behind": None,
+            "conflict_state": "conflict" if conflict else "diverged",
+        }
+        result["allowed_modes"] = ["pr", "retain"]
+        result["next_action"] = (
+            "resolve_conflict_or_choose_pr_or_retain"
+            if conflict
+            else "create_pr_or_retain_diverged_branches"
+        )
+        return result
     result["integration"] = {
-        "state": state, "ahead": 1 if base_is_ancestor else None,
-        "behind": 0 if base_is_ancestor else None,
-        "conflict_state": "conflict" if conflict else "clear",
+        "state": "integration_pending", "ahead": 1,
+        "behind": 0,
+        "conflict_state": "clear",
     }
-    result["allowed_modes"] = ["local-merge", "pr", "retain"] if not conflict else ["pr", "retain"]
-    result["next_action"] = "choose_delivery_mode" if not conflict else "resolve_conflict_or_choose_pr_or_retain"
+    result["allowed_modes"] = ["local-merge", "pr", "retain"]
+    result["next_action"] = "choose_delivery_mode"
     return result
 
 

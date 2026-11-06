@@ -278,11 +278,7 @@ export function wrapWithSkillFrontmatter(
   return `---\nname: ${name}\ndescription: "${description}"\n---\n\n${content}`;
 }
 
-/**
- * Locale-aware skill wrapper used by generated platform output. The legacy
- * English-only wrapper above remains stable for external callers while all
- * Trellis resolvers use parallel description template metadata.
- */
+/** Render skill frontmatter from locale-selected description metadata. */
 function wrapWithLocalizedSkillFrontmatter(
   name: string,
   content: string,
@@ -298,7 +294,7 @@ function wrapWithLocalizedSkillFrontmatter(
   return `---\nname: ${name}\ndescription: "${description}"\n---\n\n${content}`;
 }
 
-/** Wrap resolved command content with localized YAML frontmatter. */
+/** Wrap resolved command content with YAML frontmatter (name + description). */
 export function wrapWithCommandFrontmatter(
   name: string,
   content: string,
@@ -308,7 +304,7 @@ export function wrapWithCommandFrontmatter(
   const description = getCommandDescription(baseName, language);
   if (!description) {
     throw new Error(
-      `Missing command description for "${baseName}" in common/descriptions.json.`,
+      `Missing command description for "${baseName}". Add it to COMMAND_DESCRIPTIONS in shared.ts.`,
     );
   }
   // JSON.stringify produces a double-quoted YAML scalar, which is safe even
@@ -336,10 +332,10 @@ const COMMAND_ARGUMENT_HINTS: Record<string, string> = {
  */
 export function wrapWithOmpFrontmatter(name: string, content: string): string {
   const baseName = name.replace(/^trellis-/, "");
-  const description = getCommandDescription(baseName);
+  const description = getCommandDescription(baseName, DEFAULT_LANGUAGE);
   if (!description) {
     throw new Error(
-      `Missing command description for "${baseName}" in common/descriptions.json.`,
+      `Missing command description for "${baseName}". Add it to COMMAND_DESCRIPTIONS in shared.ts.`,
     );
   }
   // Strip leading H1 + blank line from template body
@@ -659,9 +655,8 @@ export function buildPullBasedPrelude(
   // context buckets keyed by role (not by platform-visible agent name).
   const jsonl = agentType === "check" ? "check.jsonl" : "implement.jsonl";
 
-  const template = getPullBasedPreludeTemplate(language);
   return replacePythonCommandLiterals(
-    template.replaceAll("{{JSONL_FILE}}", jsonl),
+    getPullBasedPreludeTemplate(language).replaceAll("{{JSONL_FILE}}", jsonl),
   );
 }
 
@@ -827,14 +822,13 @@ export function normalizeCopilotMarkdownAgents(
 
 export function applyPullBasedPreludeToml(
   agents: readonly AgentContent[],
-  language: SupportedLanguage = DEFAULT_LANGUAGE,
 ): AgentContent[] {
   return agents.map((a) => {
     const t = detectSubAgentType(a.name);
     if (!t) return { ...a };
     return {
       ...a,
-      content: injectPullBasedPreludeToml(a.content, t, language),
+      content: injectPullBasedPreludeToml(a.content, t),
     };
   });
 }

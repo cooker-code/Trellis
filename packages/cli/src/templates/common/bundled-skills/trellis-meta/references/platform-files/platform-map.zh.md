@@ -19,7 +19,6 @@
 | CodeBuddy | `--codebuddy` | `.codebuddy/` | `.codebuddy/skills/` | `.codebuddy/agents/` | `.codebuddy/hooks/` + `.codebuddy/settings.json` |
 | GitHub Copilot | `--copilot` | `.github/` | `.github/skills/` | `.github/agents/` | `.github/copilot/hooks/` + prompts |
 | Factory Droid | `--droid` | `.factory/` | `.factory/skills/` | `.factory/droids/` | `.factory/hooks/` + 设置 |
-| DeepSeek Harness (dsh) | `--dsh` | `.dsh/` | `.agents/skills/`（共享）+ `.dsh/skills/`（入口技能） | 无（在主会话内执行实现与检查） | 无（按需读取上下文） |
 | Pi Agent | `--pi` | `.pi/` | `.agents/skills/` | `.pi/agents/` | `.pi/extensions/trellis/`（原生 `trellis_subagent` tool）+ `.pi/settings.json` |
 | Trae IDE | `--trae` | `.trae/` | `.trae/skills/` | `.trae/agents/` | `.trae/hooks/` + `.trae/hooks.json` |
 | Reasonix | `--reasonix` | `.reasonix/` | `.reasonix/skills/` | 无——sub-agent 是带 `runAs: subagent` frontmatter 的 Skill | 无 |
@@ -27,6 +26,7 @@
 | Grok Build | `--grok` | `.grok/` | `.grok/skills/` | `.grok/agents/` | 基于拉取的 prelude |
 | Kimi Code | `--kimi` | `.kimi-code/` | `.agents/skills/` + `.kimi-code/skills/` | 无——Agent prompt 作为 Skill 派发给内置 `coder` | 无 |
 | Snow CLI | `--snow` | `.snow/` | `.snow/skills/` | `.snow/agents/` | class-1 Hook + `.snow/hooks/` |
+| DeepSeek Harness | `--dsh` | `.dsh/` | `.agents/skills/`（共享）+ `.dsh/skills/` | 无——角色 prompt 是 `.dsh/skills/` 下不会冲突的 `trellis-agent-*` skills | Trellis 不安装（拉取式角色；可选 `dsh-trellis` 加入事件驱动等待，否则前台派发） |
 
 ## 能力组
 
@@ -45,6 +45,12 @@
 - GitHub Copilot
 - Factory Droid
 - Pi代理
+- Reasonix（作为带 `runAs: subagent` 的 skills，位于 `.reasonix/skills/`，不是独立 `agents/` 目录）
+- ZCode
+- Grok Build（`.grok/agents/`；通过 `spawn_subagent` 并设置 `subagent_type` 派发）
+- Kimi Code（作为 `.kimi-code/skills/` 下的 skills 提供；派发给内置 `coder`，包括必须持久化文件的 research）
+- Snow CLI（`.snow/agents/`；自动发现的项目 agents + class-1 hooks）
+- DeepSeek Harness（角色 prompts 位于 `.dsh/skills/trellis-agent-*/SKILL.md`；通过可继续的 `subagent` tool 派发）
 
 当更改实现/检查/研究行为时，首先查找相应的平台 agent 文件。
 
@@ -60,7 +66,7 @@
 
 ### 共享 `.agents/skills/`
 
-Codex 写入共享 `.agents/skills/` 层。一些支持agentskills.io的工具也可以读取该目录。如果用户希望多个兼容工具共享一个 skill，请首先考虑 `.agents/skills/`，但不要假设每个平台都会读取它。
+Codex、Gemini CLI、Pi Agent、Kimi Code 和 DeepSeek Harness 写入共享 `.agents/skills/` 层。一些支持 agentskills.io 的工具也可以读取该目录。如果用户希望多个兼容工具共享一个 skill，请首先考虑 `.agents/skills/`，但不要假设每个平台都会读取它。ZCode 将 Trellis 管理的 skills 放在 `.zcode/skills/`。
 
 ## 修改平台文件时的决策规则
 

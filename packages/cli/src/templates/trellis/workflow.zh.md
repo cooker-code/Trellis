@@ -47,18 +47,15 @@ python3 ./.trellis/scripts/task.py create "<title>" [--slug <name>] [--parent <d
 python3 ./.trellis/scripts/task.py start <name>          # 设置 active Task（可用时按 session 隔离）
 python3 ./.trellis/scripts/task.py current --source      # 显示 active Task 及其来源
 python3 ./.trellis/scripts/task.py finish                # 清除 active Task（触发 after_finish hook）
-python3 ./.trellis/scripts/task.py delivery-status <name> --json # 只读交付回执
-python3 ./.trellis/scripts/task.py deliver <name> --mode retain --reason "..." # 显式保留回执
-python3 ./.trellis/scripts/task.py delivery-cleanup <name> --remove-worktree|--delete-branch --authorize # 显式清理
 python3 ./.trellis/scripts/task.py archive <name>        # 移动到 archive/{year-month}/
 python3 ./.trellis/scripts/task.py list [--mine] [--status <s>]
 python3 ./.trellis/scripts/task.py list-archive
 
 # Code-Spec Context（通过 JSONL 注入 implement/check agent）。
-# 对支持 sub-agent 的平台，`task create` 会生成 `implement.jsonl` / `check.jsonl`；
-# AI 在规划阶段按需整理真正的 Spec + 研究条目。`validate` 会拒绝
-# 空 manifest，`start` 也会拒绝，以防 sub-agent 在没有 Spec Context 时执行。
-# 若确实允许空 Context，可传入 `start --allow-empty-context`。
+# 对支持 sub-agent 的平台，`task create` 会生成空的 `implement.jsonl` / `check.jsonl`；
+# AI 在规划阶段整理真正的 Spec + 研究条目。若 seeded manifest 仍为空，`validate` 会失败，
+# 而 `start` 会拒绝启动，因为 sub-agent 将在没有 Spec Context 的情况下运行。
+# 有意这样做时，传入 `start --allow-empty-context`。
 python3 ./.trellis/scripts/task.py add-context <name> <action> <file> <reason>
 python3 ./.trellis/scripts/task.py list-context <name> [action]
 python3 ./.trellis/scripts/task.py validate <name>
@@ -78,7 +75,7 @@ python3 ./.trellis/scripts/task.py create-pr [name] [--dry-run]
 
 > 运行 `python3 ./.trellis/scripts/task.py --help` 查看权威且最新的命令列表。
 
-**当前 Task 机制**：`task.py create` 创建 Task 目录，并在 session 身份可用时自动设置该 session 的 active-task 指针，使 planning 面包屑立即生效。`task.py start` 写入同一个指针（若已设置则保持幂等），并把 `task.json.status` 从 `planning` 改为 `in_progress`。状态存储在 `.trellis/.runtime/sessions/` 下。如果无法从 hook 输入、`TRELLIS_CONTEXT_ID` 或平台原生 session 环境变量中获得 context key，就不存在 active Task，且 `task.py start` 会失败并提示如何提供 session 身份。`task.py finish` 只删除当前 session 文件（status 不变）。归档前，`finish-work` 会读取 `delivery-status --json`：未提交工作返回 Phase 3.4；未集成代码要求一次明确的 merge、PR/MR 或 retain 选择；清理始终需要单独授权。`task.py archive <task>` 写入 `status=completed`，把目录移动到 `archive/`，并删除所有仍指向该已归档 Task 的 runtime session 文件。
+**当前 Task 机制**：`task.py create` 创建 Task 目录，并在 session 身份可用时自动设置该 session 的 active-task 指针，使 planning 面包屑立即生效。`task.py start` 写入同一个指针（若已设置则保持幂等），并把 `task.json.status` 从 `planning` 改为 `in_progress`。状态存储在 `.trellis/.runtime/sessions/` 下。如果无法从 hook 输入、`TRELLIS_CONTEXT_ID` 或平台原生 session 环境变量中获得 context key，就不存在 active Task，且 `task.py start` 会失败并提示如何提供 session 身份。`task.py finish` 删除当前 session 文件（status 不变）。`task.py archive <task>` 写入 `status=completed`，把目录移动到 `archive/`，并删除所有仍指向该已归档 Task 的 runtime session 文件。
 
 ### Workspace 系统
 
@@ -122,7 +119,7 @@ python3 ./.trellis/scripts/get_context.py --mode phase --step <X.Y>  # 某个工
 
   TAG ↔ PHASE 范围：
     [workflow-state:no_task]      → 没有 active Task；位于 Phase 1 之前
-    [workflow-state:task_error]   → 当前 Task 记录不可读取；修复后再继续
+    [workflow-state:task_error]   → active Task 记录无法读取；继续前先修复它
     [workflow-state:planning]     → 整个 Phase 1（status='planning'）
     [workflow-state:planning-inline] → Codex inline 模式下的 Phase 1 变体
     [workflow-state:in_progress]  → 覆盖 Phase 2 + Phase 3.2-3.4
@@ -159,18 +156,11 @@ Phase 3: 收尾 → 验证、更新 Spec、commit 并完成收尾
 
 ### 规划产物
 
-- `prd.md` — 面向人阅读的合同，固定章节依次为 `Goal`（目标）、`Requirements`（需求）和 `User-visible Outcomes`（用户可见结果）。目标使用有序列表，结果使用可核验 checklist（检查清单）；不要在这里放技术设计或执行检查清单。
-- 技术设计进入 `design.md`；有序实施工作和验证命令进入 `implement.md`；源码诊断和 `file:line` 证据进入 `research/`。
+- `prd.md` — 需求、约束和验收标准。不要在这里放技术设计或执行检查清单。
 - `design.md` — 复杂 Task 的技术设计：边界、契约、数据流、权衡、兼容性、发布/回滚方案。
 - `implement.md` — 复杂 Task 的执行计划：有序检查清单、验证命令、审核 gate 和回滚点。
 - `implement.jsonl` / `check.jsonl` — sub-agent Context 使用的 Spec 和研究清单。它们不能替代 `implement.md`。
 - 轻量 Task 可以只有 PRD。复杂 Task 在运行 `task.py start` 前必须具备 `prd.md`、`design.md` 和 `implement.md`。
-
-### PRD 图和 UI 门禁
-
-仅当依赖或流程难以用文字理解时才使用 Mermaid 图。关键路径必须使用 `classDef critical`、关键节点的 `critical` class（类）、红色 `linkStyle` 和明确文字标签；不能只依赖颜色表达。
-
-对于 UI Task，创建时使用 `--meta ui=true`。这会在与 `research/` 同级的位置建立 `prototype/manifest.json`；完成 `prototype/` 内的主入口和预览，用 `task.py prototype-status <task>` 读取当前摘要和状态，向用户展示最新产物后，再使用 `task.py approve-prototype <task> <approval-evidence>` 记录明确批准。最终规划摘要须报告入口、当前摘要以及 `prototype status: pending_user_approval` 或 `approved`；`task.py start` 会在改变 Task 或会话状态前校验文件和绑定内容摘要的批准。
 
 ### 父/子 Task 树
 
@@ -178,7 +168,7 @@ Phase 3: 收尾 → 验证、更新 Spec、commit 并完成收尾
 
 child Task 用于可独立规划、实施、检查和归档的交付物。parent/child 结构不是依赖系统：如果某个 child 必须等待另一个 child，请把顺序写入该 child 的 `prd.md` / `implement.md`，并确保每个 child 的验收标准都可测试。
 
-所有新增且拥有 child 的父 Task 必须使用 `story-<business-short-name>` slug，例如 `story-release-diff`。独立 Task 不需要此前缀。先创建 Story 父 Task，再使用 `task.py create "<title>" --slug <name> --parent <parent-dir>` 创建新的 child。使用 `task.py add-subtask <parent> <child>` 关联已有 Task，使用 `task.py remove-subtask <parent> <child>` 解除错误关联。
+使用 `task.py create "<title>" --slug <name> --parent <parent-dir>` 创建新的 child。使用 `task.py add-subtask <parent> <child>` 关联已有 Task，使用 `task.py remove-subtask <parent> <child>` 解除错误关联。
 
 <!-- 每轮面包屑：没有 active Task 时显示（Phase 1 之前） -->
 
@@ -188,15 +178,15 @@ child Task 用于可独立规划、实施、检查和归档的交付物。parent
 复杂工作：询问用户是否可以创建 Trellis Task 并进入规划阶段。如果用户回答否，应解释、澄清范围，或建议拆成更小的工作。
 [/workflow-state:no_task]
 
-<!-- 每轮面包屑：当前 Task 记录不可读取时显示。 -->
+<!-- 每轮面包屑：当前 active Task 记录无法读取时显示。 -->
 
 [workflow-state:task_error]
-当前 Task 记录无法读取。不要创建或激活另一个 Task。
-检查上面指明的 Task 目录并修复其中的 task.json；它必须是具有非空 status 的有效 JSON 对象。
+当前 active Task 记录无法读取。不要创建或激活另一个 Task。
+检查上面命名的 Task 目录并修复其中的 task.json。它必须是具有非空 status 的有效 JSON 对象。
 保留已有 Task 字段和产物。如果无法安全确定正确 status，在重建记录前询问用户。
 [/workflow-state:task_error]
 
-### Phase 1: 规划
+### Phase 1：规划
 - 1.0 创建 Task `[required · once]`（仅在取得创建 Task 的同意后）
 - 1.1 探索需求 `[required · repeatable]`（`prd.md`；复杂 Task 还需要 `design.md` + `implement.md`）
 - 1.2 研究 `[optional · repeatable]`
@@ -236,10 +226,11 @@ inline 模式：跳过 jsonl 整理；Phase 2 通过 `trellis-before-dev` 读取
      必须覆盖从实施到 commit 的所有必做 Step，包括 Phase 3.3 Spec 更新和
      Phase 3.4 commit。 -->
 
-sub-agent 派发协议适用于所有平台和所有 sub-agent，包括使用原生 Codex `SubagentStart` Context 注入及子 Agent 侧拉取回退、class-2 Gemini/Qoder/Copilot/Reasonix/Trae/Grok/Kimi Code、基于 Hook 的 ZCode/Snow，以及 `trellis-research`：每个派发提示都必须以 `Active task: <task path from task.py current>` 开头，然后才是角色专属指令。在 Grok Build 上，使用 `spawn_subagent`，并将 `subagent_type` 设置为 Trellis Agent 名称（例如 `trellis-implement`）。在 Kimi Code 上，使用匹配的 `.kimi-code/skills/trellis-<role>/SKILL.md` 说明派发内置 `coder` / `explore` sub-agent。
+sub-agent 派发协议适用于所有平台和所有 sub-agent，包括使用原生 Codex `SubagentStart` Context 注入及子 Agent 侧拉取回退、class-2 Gemini/Qoder/Copilot/Reasonix/Trae/Grok/Kimi Code/DeepSeek Harness、基于 Hook 的 ZCode/Snow，以及 `trellis-research`：每个派发提示都必须以 `Active task: <task path from task.py current>` 开头，然后才是角色专属指令。在 Grok Build 上，使用 `spawn_subagent`，并将 `subagent_type` 设置为 Trellis Agent 名称（例如 `trellis-implement`）。在 Kimi Code 上，使用匹配的 `.kimi-code/skills/trellis-<role>/SKILL.md` 说明派发内置 `coder` / `explore` sub-agent。在 DeepSeek Harness 上，要求子 Agent 恰好加载一次匹配的 `.dsh/skills/trellis-agent-<role>/SKILL.md`，然后按能力选择同步路径。可选配套插件提供 `trellis_wait` 时，以默认的可继续后台模式派发 `subagent`，继续独立工作，并在下一个依赖关卡时对每个依赖 child id 调用一次 `trellis_wait`；每次调用仅在 DSH 已排入该 child 的原生完成通知后返回。没有 `trellis_wait` 时，从一开始就以 `run_in_background: false` 派发每个 child，确保依赖关卡不会越过它。不得用 shell sleep、轮询循环、`job_output`、重复 `list_agents` 或其他长时间运行命令模拟等待，也不得留下没有事件驱动等待路径的后台 child。
 
 [workflow-state:in_progress]
-工具：`trellis-implement` / `trellis-research` 仅是 sub-agent 类型（Task/Agent tool，不是 Skill；不存在这些名称的 skill）。`trellis-update-spec` 是 skill。`trellis-check` 同时存在两种形式；代码修改后验证时优先使用 Agent 形式。
+工具：`trellis-implement` / `trellis-research` 是通过平台 sub-agent 机制派发的 sub-agent 角色，而不是主 session 自己加载的 skill（Claude Code 上使用 Task/Agent tool，绝不使用 Skill tool）。`trellis-update-spec` 是 skill。`trellis-check` 同时存在两种形式；代码修改后验证时优先使用 Agent/角色形式。
+在 DeepSeek Harness 上，角色说明作为不会冲突的 `trellis-agent-implement` / `trellis-agent-check` / `trellis-agent-research` skills，位于 `.dsh/skills/`。主 session 不得自行加载它们：应要求 child 恰好加载一次匹配角色 skill。若 `trellis_wait` 可用，使用默认后台模式，执行独立工作，然后对每个依赖 child id 调用一次 `trellis_wait`，并在进入依赖关卡前消费每条原生完成通知。若不可用，从一开始就以 `run_in_background: false` 派发每个 child。不得轮询、sleep，也不得启动没有事件驱动等待路径的后台 child。
 流程：`trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`。
 主 session 默认行为：派发 implement/check sub-agent。sub-agent 自我豁免：如果已经作为 `trellis-implement` 运行，不要再启动 `trellis-implement` 或 `trellis-check`；如果已经作为 `trellis-check` 运行，不要再启动 `trellis-check` 或 `trellis-implement`。只有主 session 才负责派发。
 派发提示以 `Active task: <task path from task.py current>` 开头。读取 Context 的顺序：jsonl 条目 -> `prd.md` -> `design.md if present` -> `implement.md if present`。
@@ -286,21 +277,21 @@ inline 模式下不要派发 implement/check sub-agent。
 
 当用户请求与 active Task 中的以下意图之一匹配时，先进行路由，再按需加载详细 Phase Step。
 
-[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 - 正在规划或需求不清楚 -> `trellis-brainstorm`。
 - `in_progress` 实施/检查 -> 派发 `trellis-implement` / `trellis-check`。
 - 反复调试 -> `trellis-break-loop`；更新 Spec -> `trellis-update-spec`。
 
-[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[codex-inline, Kilo, Antigravity, Devin]
 
 - 正在规划或需求不清楚 -> `trellis-brainstorm`。
 - 编辑前 -> `trellis-before-dev`；编辑后 -> `trellis-check`。
 - 反复调试 -> `trellis-break-loop`；更新 Spec -> `trellis-update-spec`。
 
-[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[/codex-inline, Kilo, Antigravity, Devin]
 
 ### 防护规则
 
@@ -351,7 +342,7 @@ brainstorm skill 会指导你：
 - 优先提供选项，而不是提出开放式问题
 - 用户每次回答后立刻更新 `prd.md`
 - 当交付物可以独立验证时，把大范围工作拆成一个 parent Task 和多个 child Task
-- 让 `prd.md` 聚焦目标、需求和用户可见结果。UI Task 必须在用户可见结果中包含原型，并在用户明确确认前报告 `prototype status: pending_user_approval`；待确认时不得运行 `task.py start`。
+- 让 `prd.md` 聚焦需求和验收标准
 - 对复杂 Task，在开始实施前产出 `design.md` 和 `implement.md`
 
 考虑 parent/child 拆分时：
@@ -367,21 +358,22 @@ brainstorm skill 会指导你：
 
 研究可以在需求探索期间的任何时刻进行，并不限于本地代码。你可以使用任何可用工具（MCP server、skill、网络搜索等）查找外部信息，包括第三方库文档、行业实践、API 参考资料等。
 
-[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 启动 research sub-agent：
 
 - **Agent 类型**：`trellis-research`
 - **Task 描述**：研究 <specific question>
 - **关键要求**：研究输出必须持久化到 `{TASK_DIR}/research/`
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-research`。若 `trellis_wait` 可用，使用默认的可继续后台模式，在有用时并行派发独立问题，继续无关工作，然后对每个 child id 调用一次 `trellis_wait`，并在推进前消费每条完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发每个必需 child；不得轮询或 sleep。
 
-[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[codex-inline, Kilo, Antigravity, Devin]
 
 直接在主 Session 中完成研究，并把发现写入 `{TASK_DIR}/research/`。`codex-inline` 是明确要求在主 Session 中执行工作的模式。
 
-[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[/codex-inline, Kilo, Antigravity, Devin]
 
 **研究产物约定**：
 - 每个研究主题一个文件（例如 `research/auth-library-comparison.md`）
@@ -394,7 +386,7 @@ brainstorm skill 会指导你：
 
 #### 1.3 配置 Context `[required · once]`
 
-[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 整理 `implement.jsonl` 和 `check.jsonl`，让 Phase 2 sub-agent 获得正确的 Spec/研究 Context。这些文件由 `task create` 生成，初始只有一行自描述的 `_example`；你需要填写真正的条目。
 
@@ -439,13 +431,13 @@ python3 ./.trellis/scripts/task.py add-context "$TASK_DIR" check "<path>" "<reas
 
 仅当两个文件都已有真实的整理记录时，才跳过此步骤。
 
-[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[codex-inline, Kilo, Antigravity, Devin]
 
 跳过此 Step。Phase 2 中由 `trellis-before-dev` skill 直接加载 Context。
 
-[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[/codex-inline, Kilo, Antigravity, Devin]
 
 #### 1.4 激活 Task `[required · once]`
 
@@ -455,7 +447,7 @@ python3 ./.trellis/scripts/task.py add-context "$TASK_DIR" check "<path>" "<reas
 python3 ./.trellis/scripts/task.py start <task-dir>
 ```
 
-Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全部为 `false` 推导为 `lightweight`，可以只有 `prd.md`；任一为 `true` 推导为 `complex`，必须先完成并审核 `prd.md`、`design.md` 和 `implement.md`；任何未决项都推导为 `pending` 并阻止 start。在派发 sub-agent 的平台上，开始前 `implement.jsonl` 和 `check.jsonl` 还必须包含真实的整理记录。
+轻量 Task 可以只有 `prd.md`。复杂 Task 必须先完成并审核 `prd.md`、`design.md` 和 `implement.md`。在派发 sub-agent 的平台上，开始前 `implement.jsonl` 和 `check.jsonl` 都必须包含真实的整理记录。Runtime 使用方为了兼容性可以容忍文件缺失或只有 seed 的 manifest，但这不代表规划已就绪。
 
 该命令成功后，每轮面包屑会自动切换到 `[workflow-state:in_progress]`，后续进入 Phase 2 / 3。
 
@@ -472,11 +464,11 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 | `design.md` 存在（复杂 Task） | ✅ |
 | `implement.md` 存在（复杂 Task） | ✅ |
 
-[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 | `implement.jsonl` 和 `check.jsonl` 各自至少包含一条真实的整理记录（seed 行不计入） | ✅ |
 
-[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 ---
 
@@ -501,19 +493,20 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, CodeBuddy, Droid, Pi, ZCode, Snow, Oh My Pi]
 
-[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]
+[Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 启动 implement sub-agent：
 
 - **Agent 类型**：`trellis-implement`
 - **Task 描述**：按照已审核的 Task 产物实施，查阅 `{TASK_DIR}/research/` 中的材料；最后运行项目 lint 和 type-check
 - **派发提示防护规则**：提示必须以 `Active task: <task path>` 开头，然后明确已启动的 agent 已经是 `trellis-implement`，必须直接实施，不能再启动 `trellis-implement` / `trellis-check`。
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-implement`。若 `trellis_wait` 可用，使用默认后台模式，继续独立工作，然后在 Phase 2.2 前对该 child id 等待一次并消费其成功的原生完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发该 child。不得轮询或 sleep。
 
 基于拉取的 sub-agent 定义会自动加载 Context：
 - 通过 `task.py current --source` 解析 active Task，然后读取 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md`
 - 读取 `implement.jsonl`，要求 agent 在编码前加载每个所引用的 Spec/研究文件
 
-[/Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code]
+[/Gemini, Qoder, Copilot, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 [Kiro]
 
@@ -529,7 +522,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 [/Kiro]
 
-[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[codex-inline, Kilo, Antigravity, Devin]
 
 1. 加载 `trellis-before-dev` skill，读取项目规范
 2. 读取 `{TASK_DIR}/prd.md`，然后读取存在时的 `design.md`，再读取存在时的 `implement.md`
@@ -537,27 +530,29 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 4. 按已经审核的产物实施代码
 5. 运行项目 lint 和 type-check
 
-[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[/codex-inline, Kilo, Antigravity, Devin]
 
 #### 2.2 质量检查 `[required · repeatable]`
 
-[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
 启动 check sub-agent：
 
 - **Agent 类型**：`trellis-check`
 - **Task 描述**：根据 Spec 和 Task 产物审核所有代码改动；直接修复发现的问题；确保 lint 和 type-check 通过
 - **派发提示防护规则**：提示必须以 `Active task: <task path>` 开头，然后告诉已启动的 Agent，它已经是 `trellis-check` sub-agent，必须直接审核/修复，不要再启动 `trellis-check` / `trellis-implement`。
+- **DeepSeek Harness**：要求 child 恰好加载一次 `trellis-agent-check`。若 `trellis_wait` 可用，使用默认后台模式，继续独立工作，然后在进入 Phase 3 前对该 child id 等待一次并消费其成功的原生完成通知。没有 `trellis_wait` 时，以 `run_in_background: false` 派发该 child。不得轮询或 sleep。
 
 检查 agent 的职责：
 - 根据 Spec 审核代码改动
 - 根据 `prd.md`、存在时的 `design.md` 和存在时的 `implement.md` 审核代码改动
 - 自动修复发现的问题
 - 运行 lint 和 typecheck 进行验证
+- 必需 check 无法运行、被跳过或以非零退出时，必须标为阻塞/失败，不能标为通过。不得为了推进工作流而弱化或改写验收条件。
 
-[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code]
+[/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
 
-[codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[codex-inline, Kilo, Antigravity, Devin]
 
 加载 `trellis-check` skill，并按照其指南验证代码：
 - 是否符合 Spec
@@ -566,7 +561,7 @@ Start 前必须用 `task.py set-planning-profile` 一次回答七项画像。全
 
 如果发现问题 → 修复 → 重新检查，直到全部通过。
 
-[/codex-inline, Kilo, Antigravity, Devin, DeepSeek Harness]
+[/codex-inline, Kilo, Antigravity, Devin]
 
 **最终检查（Phase 3.4 提交前）**：一个 Task 的最后一次 2.2 必须覆盖全部范围，而不只是最新的实现片段。使用 `python3 ./.trellis/scripts/get_context.py --mode packages` 列出所有受影响的 Package，再加载每个 Package 的 Spec 索引中 Quality Check 部分。这可以发现中途局部 2.2 遗漏的跨 Layer / 多 Package 问题。
 
@@ -674,7 +669,7 @@ AI 负责按批次 commit 此 Task 的代码改动，使 `/finish-work` 之后�
 | 范围 | 对应 tag |
 |---|---|
 | 没有 active Task（Phase 1 之前） | `[workflow-state:no_task]`（位于阶段索引 ASCII 图后） |
-| 当前 Task 记录不可读取 | `[workflow-state:task_error]`（修复原有 Task 后再继续） |
+| active Task 记录无法读取 | `[workflow-state:task_error]`（继续前修复现有 Task） |
 | 整个 Phase 1（Task 已创建 → 可以实施） | `[workflow-state:planning]`（位于 Phase 1 摘要后） |
 | Codex inline 的 Phase 1 | `[workflow-state:planning-inline]` |
 | Phase 2 + Phase 3.2–3.4（实施 + 检查 + 收尾） | `[workflow-state:in_progress]`（位于 Phase 2 摘要后） |
@@ -702,7 +697,7 @@ AI 负责按批次 commit 此 Task 的代码改动，使 `/finish-work` 之后�
 
 ### 添加 lifecycle hook
 
-在你的 `hooks` field 中添加到 `task.json`：
+在 `task.json` 中添加 `hooks` field：
 
 ```json
 {

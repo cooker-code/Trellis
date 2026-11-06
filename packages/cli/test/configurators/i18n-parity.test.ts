@@ -30,6 +30,7 @@ describe("localized platform configurators", () => {
     "codebuddy",
     "copilot",
     "droid",
+    "dsh",
     "pi",
     "trae",
   ]);

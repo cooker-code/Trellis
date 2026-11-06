@@ -139,6 +139,7 @@ describe("init() joiner onboarding", () => {
     expect(implement).toContain("workflow.md");
     expect(implement).toContain(".trellis/spec/");
     expect(implement).toContain("00-join-bob");
+    // Fallback text for empty archive
     expect(implement).toContain("archive is empty");
     const expectedPythonCmd = process.platform === "win32" ? "python" : "python3";
     expect(implement).toContain(

@@ -101,7 +101,10 @@ function setChildren(repo: string, name: string, value: unknown): void {
   fs.writeFileSync(file, JSON.stringify(data) + "\n");
 }
 
-const PARENT = "08-19-story-parent";
+// Child-task links are reserved for Story tasks by the current lifecycle
+// contract. Keep this fixture focused on malformed `children`, not on the
+// separate parent-slug validation.
+const PARENT = "story-parent";
 
 describe.skipIf(!hasPython())("non-list `children` in a parent task.json", () => {
   let tmp: string;
@@ -109,7 +112,7 @@ describe.skipIf(!hasPython())("non-list `children` in a parent task.json", () =>
   beforeEach(() => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), "trellis-children-test-"));
     setupRepo(tmp);
-    makeTask(tmp, PARENT, { id: "story-parent", children: null });
+    makeTask(tmp, PARENT, { children: null });
   });
 
   afterEach(() => {

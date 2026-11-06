@@ -1,0 +1,7 @@
+{"file":".trellis/spec/guides/index.md","reason":"Cross-layer and cross-platform integration guidance"}
+{"file":".trellis/spec/cli/backend/index.md","reason":"CLI, scripts, template, workflow and platform contracts"}
+{"file":".trellis/spec/cli/unit-test/index.md","reason":"Tests and full quality gates"}
+{"file":".trellis/spec/core/backend/index.md","reason":"Core and CLI package boundaries"}
+{"file":".trellis/spec/docs-site/docs/index.md","reason":"Documentation submodule conventions"}
+{"file":".trellis/tasks/11-06-merge-beta-chinese/research/local-features.md","reason":"Retain local functionality and identify historical deletions"}
+{"file":".trellis/tasks/11-06-merge-beta-chinese/research/integration-evidence.md","reason":"Beta, submodule and impact-analysis evidence"}

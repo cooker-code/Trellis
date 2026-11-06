@@ -10,7 +10,7 @@ description: "了解并自定义用户项目内的本地 Trellis 架构。在修
 默认操作范围是用户项目中的本地文件：
 
 - `.trellis/`：workflow、配置、tasks、spec、工作区、脚本和 runtime 状态。
-- 平台目录：`.claude/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、 `.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.kilocode/`、`.agent/`、`.windsurf/` 和类似目录。
+- 平台目录：`.claude/`、`.codex/`、`.cursor/`、`.opencode/`、`.kiro/`、`.gemini/`、`.qoder/`、`.codebuddy/`、`.github/`、`.factory/`、`.pi/`、`.reasonix/`、`.kilocode/`、`.agent/`、`.devin/`、`.kimi-code/`、`.dsh/` 和类似目录。Pi 在文件布局之外还提供原生 `trellis_subagent` 工具，支持 `single` / `parallel` / `chain` 派发模式、节流进度卡片和 `isTrellisAgent()` 验证。Reasonix 将 workflow skills 和 subagent skills 都存放在 `.reasonix/skills/<name>/SKILL.md`，subagent skills 带有 `runAs: subagent` frontmatter。Kimi Code 将 workflow skills 放在共享 `.agents/skills/` 层，并在 `.kimi-code/skills/<name>/SKILL.md` 中提供 commands 和 agent prompts。DeepSeek Harness 将共享 workflow skills 放在 `.agents/skills/`，并将 DSH 私有 commands 和 `trellis-agent-*` 角色 skills 放在 `.dsh/skills/`；有可选 `dsh-trellis` 插件时，其可继续子 Agent 使用事件驱动的结算等待，否则必需 child 从一开始在前台派发。
 - 共享 skill 层：`.agents/skills/`。
 
 不要假设用户拥有 Trellis 源存储库。不要默认修改全局 npm 安装目录或 `node_modules`。
@@ -37,7 +37,7 @@ description: "了解并自定义用户项目内的本地 Trellis 架构。在修
 ### 平台文件
 
 - `references/platform-files/overview.md`：共享的 `.trellis/` 文件如何与平台目录相关。
-- `references/platform-files/platform-map.md`：skills、agents、hooks 和扩展的平台目录和路径。
+- `references/platform-files/platform-map.md`：所有受支持平台（包括 DeepSeek Harness、Reasonix 和 Pi 原生 `trellis_subagent` 扩展）的 skills、agents、hooks 和扩展目录与路径。
 - `references/platform-files/hooks-and-settings.md`：设置/配置文件、hooks、插件和扩展如何连接到 Trellis。
 - `references/platform-files/agents.md`：`trellis-research`、`trellis-implement` 和 `trellis-check` 的本地文件职责。
 - `references/platform-files/skills-and-commands.md`：skills、commands、prompts 和工作流程之间的差异，以及如何更改它们。

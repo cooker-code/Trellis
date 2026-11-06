@@ -10,6 +10,7 @@ import { getAllAgents as getGeminiAgents } from "../../src/templates/gemini/inde
 import { getAllAgents as getQoderAgents } from "../../src/templates/qoder/index.js";
 import { getAllAgents as getCodeBuddyAgents } from "../../src/templates/codebuddy/index.js";
 import { getAllDroids } from "../../src/templates/droid/index.js";
+import { getAllAgents as getDshAgents } from "../../src/templates/dsh/index.js";
 import { getAllAgents as getPiAgents } from "../../src/templates/pi/index.js";
 import { collectOpenCodeTemplates } from "../../src/configurators/opencode.js";
 import { collectPlatformTemplates } from "../../src/configurators/index.js";
@@ -27,6 +28,7 @@ const readers = [
   ["qoder", "agents", "md", getQoderAgents],
   ["codebuddy", "agents", "md", getCodeBuddyAgents],
   ["droid", "droids", "md", getAllDroids],
+  ["dsh", "agents", "md", getDshAgents],
   ["pi", "agents", "md", getPiAgents],
 ] as const;
 

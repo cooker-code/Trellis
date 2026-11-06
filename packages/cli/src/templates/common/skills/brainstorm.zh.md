@@ -32,7 +32,7 @@
 TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>" --description "<one-line summary>" --slug <slug>)
 ```
 
-根据用户请求使用简洁的 title。title 和 `--description` 都不能为空：`create` 会拒绝空值，归档时也会拒绝其中一项为空的记录。slug 不要包含日期前缀；`task.py create` 会自动添加 `MM-DD-` 目录前缀。
+根据用户请求使用简洁的 title。title 和 `--description` 都不得为空——`create` 会拒绝空值，任一为空的记录在归档时也会被拒绝。slug 不要包含日期前缀；`task.py create` 会自动添加 `MM-DD-` 目录前缀。
 
 `task.py create` 会创建默认 `prd.md`。在提出后续问题前，先用当前理解更新该文件。
 
@@ -125,24 +125,24 @@ TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>"
 
 - 用户结果和产品价值明确
 - 范围内与范围外行为明确
-- 验收标准描述可观察结果
+- 用户可见结果描述可观察的结果
 - 由用户决定的产品、范围、用户体验、兼容性和风险事项均已解决
 - 阻塞性待确认问题为空
 - 技术未知项已调研，或已明确延后且不会改变最小可行产品行为
 
-推导为 `lightweight` 的 Task 可以省略 `design.md` 和 `implement.md`；推导为 `complex` 的 Task 必须具备两者；`pending` 画像不能 `start`。任何层级都不能跳过证据检查、需求收敛、最终审查或新的实现批准。
+推导为 `lightweight` 的 Task 可以省略 `design.md` 和 `implement.md`；推导为 `complex` 的 Task 必须具备二者。`pending` 画像不能 `start`。任何等级都不能跳过证据检查、需求收敛、最终审查或新的实现批准。
 
-最终规划摘要必须展示目标、编号需求、映射后的用户可见结果、七项规划画像、推导层级、关键决策、相关风险或延期事项和产物状态。使用 `task.py set-planning-profile` 一次保存完整画像，不得仅凭自由判断认定轻量/复杂。创建用户界面 Task 时使用 `--meta ui=true`；“用户可见结果”必须保留原型入口、预览、状态和摘要管理块。展示最新原型后，用 `task.py approve-prototype <task> <approval-evidence>` 记录批准，并报告包含 PRD 一致性的 `prototype-status`。
+最终规划摘要必须展示目标、带编号的需求、已映射的用户可见结果、全部七项规划画像答案、推导等级、关键决策、相关风险或延期事项，以及产物状态。使用 `task.py set-planning-profile` 保存完整画像；绝不可仅凭自由判断划分轻量/复杂。界面 Task 使用 `--meta ui=true`；“用户可见结果”必须保留受管理的原型入口、预览、状态和摘要块。展示最新原型后，用 `task.py approve-prototype <task> <approval-evidence>` 记录明确批准，并报告包含 PRD 一致性的 `prototype-status`。
 
 ## 产物规则
 
-`prd.md` 是面向人阅读的产品合同，固定核心章节必须按以下顺序出现：
+`prd.md` 是面向人的产品合同，且必须按下列顺序恰好包含这些固定核心章节：
 
-- `Goal`（目标）— 使用有序列表描述用户结果和价值
-- `Requirements`（需求）— 描述用户/产品行为和用户可理解的产品阶段
-- `User-visible Outcomes`（用户可见结果）— 使用可核验检查清单说明用户能看到什么以及如何判断成功
+- `Goal`（目标）——用户结果和价值的有序列表
+- `Requirements`（需求）——用户/产品行为和用户可理解的产品阶段，按实际变更类型分组并使用稳定的 `R1` / `R1.1` 编号
+- `User-visible Outcomes`（用户可见结果）——可验证的 `O1` 检查清单，并映射到需求编号
 
-背景、范围或流程图仅在确实提升理解时使用。`Confirmed Facts`（已确认事实）只是临时探索分类，不能成为最终 PRD 章节。技术设计进入 `design.md`；有序执行和验证命令进入 `implement.md`；源码诊断和 `file:line` 证据进入 `research/`。
+仅当有助于理解时才加入可选的背景、范围或图表内容。`Confirmed Facts` 仅是临时探索材料，不能作为最终 PRD 章节。技术设计放入 `design.md`；有序执行和验证命令放入 `implement.md`；源码诊断与 `file:line` 证据放入 `research/`。
 
 复杂 Task 的 `design.md` 记录技术设计：
 
@@ -170,14 +170,17 @@ TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>"
 整理过程必须无损：
 
 - 将重复事实合并为一个权威章节。
-- 将 `What I already know`、`Assumptions` 和已解决的 `Open Questions` 等临时需求探索章节，折叠到目标、背景、需求或用户可见结果中；技术说明移入 `design.md`，证据移入 `research/`。
+- 将 `What I already know`、`Assumptions` 和已解决的 `Open Questions` 等临时需求探索章节，折叠到目标、背景、需求或用户可见结果中。技术说明移到 `design.md`，证据移到 `research/`。
 - 删除已解决的待确认问题，不要保留空章节或已有答案的章节。
-- 当并列的缺陷清单和需求清单描述相同工作时，将其合并；保留每个缺陷的严重程度、证据和 file:line 锚点，并归入对应需求。
-- 保留每项决策、用户约束、需求标识符和结果映射；将 file:line 锚点移入 `research/`。
+- 当并列的缺陷清单和需求清单描述相同工作时，将其合并；将每个缺陷的严重程度、证据和 file:line 锚点放入调研目录，并把结果映射归入对应需求。
+- 保留每项决策、用户约束、需求标识符和结果映射；将 file:line 锚点移到 `research/`。
+- 仍有任何阻塞性待确认问题时，不得进入最终审查。
 
-## 流程图关键路径
+整理完成后，从头到尾阅读 `prd.md`，确认没有跨章节重复的事实，除非重复确实增加了新信息。
 
-仅当图确实能提升理解时才使用流程图。关键路径必须使用 `critical` 类、红色 `linkStyle` 和明确节点文字，不能只依赖颜色表达。
+## 关键路径图
+
+仅当依赖或流程难以用文字解释时才使用图表。重要路径必须使用 `critical` 类、红色 `linkStyle` 和明确的节点标签；颜色本身永远不能表达含义。例如：
 
 ```mermaid
 flowchart LR
@@ -186,31 +189,28 @@ flowchart LR
   class A,B,C critical;
   linkStyle 0,1 stroke:#dc2626,stroke-width:3px;
 ```
-- 仍有任何阻塞性待确认问题时，不得进入最终审查。
-
-整理完成后，从头到尾阅读 `prd.md`，确认没有跨章节重复的事实，除非重复确实增加了新信息。
 
 ## 文档复杂度护栏
 
-最终审查前，对每份规划产物应用以下最小过滤器：
+最终审查前，对每份规划产物至少应用以下过滤：
 
-1. 用户是否需要依靠该内容做决定？
-2. 能否用表、关键图或不变量更清楚地表达？
-3. 仅供 Agent 执行的细节是否应下沉到 `implement.md`？
-4. 仅作审计的证据是否应放入 `research/`？
-5. 删除后若不影响决策、执行或验收，是否应删除？
+1. 用户需要这些内容来做决策吗？
+2. 表格、关键图或不变量能否更清楚地传达它？
+3. 仅供 agent 执行的细节是否应下沉到 `implement.md`？
+4. 仅供审计的证据是否应移入 `research/`？
+5. 删除后会影响决策、执行或验收检查吗？如果不会，就删除。
 
-不得使用这套过滤器删除用户明确要求、安全边界、兼容性要求、验收标准或完成验证所必需的证据。对于 `reviewable`（可审阅）文档模式，应将一句话结果、范围、已确认决策、不可破坏规则和成功标准放在审批面标记内，并从最终 PRD 删除已解决问题。
+不得用此过滤删除用户明确请求、安全边界、兼容性要求、验收标准或完成验证所需证据。对于 `reviewable` 文档画像，应将一句话结果、范围、已确认决策、不可协商规则和成功标准放在批准界面标记中；最终 PRD 不保留已解决的问题。
 
 ## 质量标准
 
 在宣布规划已就绪前：
 
-- `prd.md` 包含可测试的验收标准。
-- `prd.md` 已通过 PRD 收敛整理：不存在未解决的临时需求探索章节、跨章节重复事实，也没有丢失锚点、决策或验收映射。
+- `prd.md` 包含带编号的变更类型需求和已映射、可测试的用户可见结果。
+- `prd.md` 已通过 PRD 收敛整理：不存在未解决的临时需求探索章节、跨章节重复事实，也没有丢失决策或结果映射。
 - 可由仓库回答的问题已经通过检查得到答案。
 - 阻塞性待确认问题为空。
-- 复杂 Task 已有 `design.md` 和 `implement.md`。
+- 持久化规划画像完整；推导为复杂的 Task 已有 `design.md` 和 `implement.md`。
 - 派发 Sub-agent 的 Task 在 `implement.jsonl` 和 `check.jsonl` 中都有真实的已整理记录；只有种子记录不算就绪。
 - 最新最终规划摘要已展示给用户。
 - 用户在后续消息中明确批准该摘要进入实现。

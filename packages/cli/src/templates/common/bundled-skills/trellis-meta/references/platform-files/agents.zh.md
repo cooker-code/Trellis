@@ -34,7 +34,8 @@ Trellis agent 文件定义专门的角色。用户项目中常见的 Trellis age
 | Pi代理 | `.pi/agents/trellis-*.md` |
 | Reasonix | `.reasonix/skills/trellis-*/SKILL.md`（subagent frontmatter） |
 | ZCode | `.zcode/agents/trellis-*.md` |
-| Kimi Code | `.kimi-code/skills/trellis-*/SKILL.md`（Agent prompt 作为 Skill） |
+| Kimi Code | `.kimi-code/skills/trellis-*/SKILL.md`（agent prompt 作为 skill，派发给内置 `coder`；research 也使用它的文件编辑工具持久化发现） |
+| DeepSeek Harness | `.dsh/skills/trellis-agent-*/SKILL.md`（作为仅供 child 使用的角色 skills；可选 `trellis_wait` 支持可继续的后台结算；没有它时，从一开始以 `run_in_background: false` 派发每个 child） |
 
 GitHub Copilot agent/prompt 支持由 `.github/agents/`、`.github/prompts/` 和 `.github/skills/` 等目录组合提供；检查用户项目中实际生成的文件。
 

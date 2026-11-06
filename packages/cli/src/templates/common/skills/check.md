@@ -64,6 +64,7 @@ Run the project's lint, type-check, and test commands. Fix any failures before p
 - [ ] Were explicit user requests, safety boundaries, compatibility requirements, acceptance criteria, and necessary evidence preserved?
 - [ ] For `reviewable` PRDs, is the approval surface marked and are resolved questions absent?
 - [ ] Are requirement coverage, acceptance checks, and implementation checks still complete? A smaller document alone is not success.
+
 ### Scope Discipline
 
 - [ ] Any tidying of code the task did not require?

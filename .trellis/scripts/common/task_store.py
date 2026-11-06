@@ -69,6 +69,7 @@ from .task_utils import (
     resolve_task_dir,
     run_task_hooks,
 )
+from .workflow_selection import DIR_WORKFLOWS, WORKFLOW_ID_RE
 from .prototype_gate import MANIFEST_RELATIVE_PATH, PENDING_STATUS
 from .planning_gate import render_ui_prototype_block, seed_planning_meta
 
@@ -267,6 +268,7 @@ _SUBAGENT_CONFIG_DIRS: tuple[str, ...] = (
     ".zcode",     # ZCode
     ".grok",      # Grok Build
     ".kimi-code", # Kimi Code
+    ".dsh",       # DeepSeek Harness
 )
 _CODEX_CONFIG_DIR = ".codex"
 
@@ -408,6 +410,32 @@ def cmd_create(args: argparse.Namespace) -> int:
     else:
         # Inferred: default_package → None (no task.json yet for create)
         package = resolve_package(repo_root=repo_root)
+
+    # Validate --workflow (CLI source: fail-fast on invalid id; a missing
+    # library file only warns — it may be saved later via `trellis workflow --save`)
+    workflow_id: str | None = getattr(args, "workflow", None)
+    if workflow_id:
+        if not WORKFLOW_ID_RE.match(workflow_id):
+            print(
+                colored(
+                    t("task_store.workflow_invalid_create", workflow=workflow_id),
+                    Colors.RED,
+                ),
+                file=sys.stderr,
+            )
+            return 1
+        workflow_md = repo_root / DIR_WORKFLOW / DIR_WORKFLOWS / f"{workflow_id}.md"
+        if not workflow_md.is_file():
+            print(
+                colored(
+                    t(
+                        "task_store.workflow_missing_create",
+                        path=f"{DIR_WORKFLOW}/{DIR_WORKFLOWS}/{workflow_id}.md",
+                    ),
+                    Colors.YELLOW,
+                ),
+                file=sys.stderr,
+            )
 
     # Default assignee to current developer
     assignee = args.assignee
@@ -582,6 +610,10 @@ def cmd_create(args: argparse.Namespace) -> int:
         "notes": "",
         "meta": meta,
     }
+    # Optional per-task workflow selection: key present only when opted in,
+    # so tasks without a selection keep today's task.json shape byte-for-byte.
+    if workflow_id:
+        task_data["workflow"] = workflow_id
 
     if meta.get("ui") == "true":
         meta["prototype_manifest"] = MANIFEST_RELATIVE_PATH
@@ -644,11 +676,28 @@ def cmd_create(args: argparse.Namespace) -> int:
             parent_data["children"] = parent_children
             if not write_json(parent_dir / FILE_TASK_JSON, parent_data):
                 _report_write_failure(parent_dir / FILE_TASK_JSON)
+                print(
+                    t(
+                        "task_store.parent_link_write_failed",
+                        task=_repo_relative_path(task_dir, repo_root),
+                        parent=parent_dir.name,
+                        child=dir_name,
+                    ),
+                    file=sys.stderr,
+                )
                 return 1
 
         task_data["parent"] = parent_dir.name
         if not write_json(task_json_path, task_data):
             _report_write_failure(task_json_path)
+            print(
+                t(
+                    "task_store.child_parent_write_failed",
+                    parent=parent_dir.name,
+                    child=dir_name,
+                ),
+                file=sys.stderr,
+            )
             return 1
 
         print(colored(t("task_store.linked_child", parent=parent_dir.name), Colors.GREEN), file=sys.stderr)
@@ -1129,6 +1178,21 @@ def cmd_rename(args: argparse.Namespace) -> int:
     if task_data is None:
         _report_read_failure(task_json_path, reason)
         print("Nothing was renamed.", file=sys.stderr)
+        return 1
+
+    child_lists = (task_data.get("children"), task_data.get("subtasks"))
+    if (
+        _is_story_parent_task(task_data)
+        and any(isinstance(children, list) and children for children in child_lists)
+        and not _is_story_parent_task({"id": slug})
+    ):
+        print(
+            colored(
+                t("task_store.story_parent_rename_required", parent=old_name),
+                Colors.RED,
+            ),
+            file=sys.stderr,
+        )
         return 1
 
     plan = _RenamePlan(

@@ -89,6 +89,32 @@ def t(key: str, **kwargs: Any) -> str:
     return raw
 
 
+def t_for_repo(repo_root: Path, key: str, **kwargs: Any) -> str:
+    """Translate for one repository without changing the process locale.
+
+    Hook modules can be imported repeatedly inside a long-lived process for
+    different repositories.  They must render a repository's configured
+    language without mutating :func:`get_locale` for later consumers.
+    """
+    locale = _resolve_locale(repo_root)
+    if locale not in SUPPORTED_LANGUAGES:
+        locale = DEFAULT_LANGUAGE
+    _ensure_loaded(locale)
+    bundle = _loaded_strings.get(locale, {})
+    raw = bundle.get(key)
+    if raw is None and locale != DEFAULT_LANGUAGE:
+        _ensure_loaded(DEFAULT_LANGUAGE)
+        raw = _loaded_strings.get(DEFAULT_LANGUAGE, {}).get(key)
+    if raw is None:
+        return key
+    if kwargs:
+        try:
+            return raw.format(**kwargs)
+        except (KeyError, IndexError):
+            return raw
+    return raw
+
+
 def _ensure_loaded(locale: str) -> None:
     if locale in _loaded_strings:
         return

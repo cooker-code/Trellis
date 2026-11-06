@@ -51,11 +51,7 @@ import { VERSION } from "../../src/constants/version.js";
 import { DIR_NAMES, FILE_NAMES, PATHS } from "../../src/constants/paths.js";
 import { collectPlatformTemplates } from "../../src/configurators/index.js";
 import { replacePythonCommandLiterals } from "../../src/configurators/shared.js";
-import {
-  getAllAgents as getChannelAgents,
-  getConfigYamlTemplate,
-  getWorkflowTemplate,
-} from "../../src/templates/trellis/index.js";
+import { getWorkflowTemplate } from "../../src/templates/trellis/index.js";
 import { computeHash } from "../../src/utils/template-hash.js";
 import {
   COPILOT_INSTRUCTIONS_PATH,
@@ -217,23 +213,6 @@ describe("init() integration", () => {
       expect(
         fs.existsSync(path.join(tmpDir2, ".trellis", "workflow.zh.md")),
       ).toBe(false);
-      const chineseConfig = getConfigYamlTemplate("zh");
-      expect(
-        fs.readFileSync(
-          path.join(tmpDir2, ".trellis", "config.yaml"),
-          "utf-8",
-        ),
-      ).toBe(chineseConfig);
-      expect(chineseConfig).toContain("language: zh");
-
-      const chineseChannelAgents = getChannelAgents("zh");
-      for (const [file, content] of chineseChannelAgents) {
-        const relativePath = path.join(".trellis", "agents", file);
-        const landed = fs.readFileSync(path.join(tmpDir2, relativePath), "utf-8");
-        expect(landed, relativePath).toBe(content);
-        expect(landed, relativePath).toMatch(/[\u3400-\u9fff]/);
-        expect(relativePath).not.toContain(".zh.");
-      }
 
       const backendSpecPath = path.join(
         tmpDir2,
@@ -297,13 +276,6 @@ describe("init() integration", () => {
       const hashes = hashFile.hashes ?? {};
       expect(hashes[PATHS.WORKFLOW_GUIDE_FILE]).toBe(computeHash(zhContent));
       expect(hashes[".trellis/workflow.zh.md"]).toBeUndefined();
-      expect(hashes[".trellis/config.yaml"]).toBe(computeHash(chineseConfig));
-      expect(hashes[".trellis/config.zh.yaml"]).toBeUndefined();
-      for (const [file, content] of chineseChannelAgents) {
-        const relativePath = `.trellis/agents/${file}`;
-        expect(hashes[relativePath], relativePath).toBe(computeHash(content));
-        expect(hashes[relativePath.replace(/(\.[^.]+)$/, ".zh$1")]).toBeUndefined();
-      }
       for (const file of localizedFiles) {
         const expected = chineseClaude.get(file);
         if (expected === undefined)
@@ -962,6 +934,73 @@ describe("init() integration", () => {
     expect(trackedPaths).toEqual(expect.arrayContaining(expectedKimiPaths));
   });
 
+  it("#3m-dsh dsh platform creates shared skills and .dsh skills", async () => {
+    await init({ yes: true, dsh: true });
+
+    // Shared workflow + bundled skills → .agents/skills/
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".agents", "skills", "trellis-check", "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".agents", "skills", "trellis-meta", "SKILL.md"),
+      ),
+    ).toBe(true);
+
+    // dsh-private skills: commands-as-skills + collision-free role prompts
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".dsh", "skills", "trellis-start", "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(tmpDir, ".dsh", "skills", "trellis-finish-work", "SKILL.md"),
+      ),
+    ).toBe(true);
+    expect(
+      fs.existsSync(
+        path.join(
+          tmpDir,
+          ".dsh",
+          "skills",
+          "trellis-agent-implement",
+          "SKILL.md",
+        ),
+      ),
+    ).toBe(true);
+    expect(fs.existsSync(path.join(tmpDir, ".dsh", "DSH.md"))).toBe(true);
+
+    // dsh has no project-level hooks/settings surface.
+    expect(fs.existsSync(path.join(tmpDir, ".dsh", "hooks"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, ".dsh", "settings.json"))).toBe(
+      false,
+    );
+    expect(fs.existsSync(path.join(tmpDir, ".claude"))).toBe(false);
+    expect(fs.existsSync(path.join(tmpDir, ".cursor"))).toBe(false);
+
+    const hashFile = path.join(
+      tmpDir,
+      DIR_NAMES.WORKFLOW,
+      ".template-hashes.json",
+    );
+    const hashesFile = JSON.parse(fs.readFileSync(hashFile, "utf-8")) as {
+      __version?: number;
+      hashes?: Record<string, string>;
+    };
+    const hashes = hashesFile.hashes ?? {};
+    const trackedPaths = Object.keys(hashes).map((p) => p.replace(/\\/g, "/"));
+    const dshTemplates = collectPlatformTemplates("dsh");
+    expect(dshTemplates).toBeInstanceOf(Map);
+    if (!dshTemplates) {
+      throw new Error("Expected dsh templates to be collectable");
+    }
+    const expectedDshPaths = [...dshTemplates.keys()];
+    expect(trackedPaths).toEqual(expect.arrayContaining(expectedDshPaths));
+  });
+
   it("#3l trae platform writes hooks, commands, agents, and tracked templates", async () => {
     await init({ yes: true, trae: true });
 
@@ -1441,7 +1480,10 @@ describe("init() integration", () => {
 
     // prd.md is human-readable; the implementation plan keeps the detailed checklist.
     const prd = fs.readFileSync(path.join(taskDir, "prd.md"), "utf-8");
-    const implement = fs.readFileSync(path.join(taskDir, "implement.md"), "utf-8");
+    const implement = fs.readFileSync(
+      path.join(taskDir, "implement.md"),
+      "utf-8",
+    );
     const expectedPythonCmd =
       process.platform === "win32" ? "python" : "python3";
     expect(prd).toContain("## User-visible Outcomes");

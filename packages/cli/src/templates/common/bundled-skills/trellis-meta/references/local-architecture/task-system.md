@@ -81,6 +81,8 @@ PRDs keep `Goal`, `Requirements`, and `User-visible Outcomes` in that order. Goa
 
 When `interaction_change=true`, User-visible Outcomes also needs a Mermaid interaction-change diagram with Add/Change/Remove text plus a red `changed` node/path. When `data_model_change=true`, `design.md` needs executable DDL, table and every-field comments, constraints, migration, and rollback. An ER diagram remains optional.
 
+## UI Prototype Contract
+
 Create UI tasks with `--meta ui=true`. Trellis adds `prototype/manifest.json` beside `research/`; the manifest points to a main entry and static preview under `prototype/`, while the PRD managed block exposes entry, preview, status, and digest inside User-visible Outcomes. Use `task.py prototype-status <task>` to inspect both manifest approval and PRD-reference consistency. After user review, `task.py approve-prototype <task> <approval-evidence>` binds approval to the digest and synchronizes the PRD block. `task.py start` rejects missing, pending, stale, out-of-directory, or PRD-inconsistent prototypes before changing task status, the active pointer, or lifecycle hooks.
 
 ## Active Task

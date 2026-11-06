@@ -12,6 +12,7 @@
  */
 
 import { AI_TOOLS } from "../types/ai-tools.js";
+import { DEFAULT_LANGUAGE, type SupportedLanguage } from "../utils/i18n.js";
 import { getAllAgents } from "../templates/grok/index.js";
 import {
   collectSkillTemplates,
@@ -24,7 +25,9 @@ import {
 /**
  * The Grok Build file set — written at init and diffed by `trellis update`.
  */
-export function collectGrokTemplates(): Map<string, string> {
+export function collectGrokTemplates(
+  language: SupportedLanguage = DEFAULT_LANGUAGE,
+): Map<string, string> {
   const config = AI_TOOLS.grok;
   const ctx = config.templateContext;
   const files = new Map<string, string>();
@@ -32,15 +35,15 @@ export function collectGrokTemplates(): Map<string, string> {
   // 1. Workflow + bundled skills → .grok/skills/
   for (const [filePath, content] of collectSkillTemplates(
     ".grok/skills",
-    resolveSkills(ctx),
-    resolveBundledSkills(ctx),
+    resolveSkills(ctx, language),
+    resolveBundledSkills(ctx, language),
   )) {
     files.set(filePath, content);
   }
 
   // 2. Commands → flat .grok/commands/trellis-<name>.md
   //    Grok discovers slash commands as flat *.md under commands/ (stem = name).
-  for (const cmd of resolveCommands(ctx)) {
+  for (const cmd of resolveCommands(ctx, language)) {
     files.set(`.grok/commands/trellis-${cmd.name}.md`, cmd.content);
   }
 

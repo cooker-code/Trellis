@@ -556,6 +556,41 @@ describe.skipIf(!hasPython())(
       expect(git(tmp, "rev-parse", "feature/conflict")).toBe(featureTip);
     });
 
+    it("blocks local merge for cleanly diverged branches and preserves both heads", () => {
+      setDeliveryTask(tmp, "diverged", "feature/diverged");
+      git(tmp, "add", "-A");
+      git(tmp, "commit", "-q", "-m", "initial");
+      git(tmp, "checkout", "-q", "-b", "feature/diverged");
+      fs.writeFileSync(path.join(tmp, "feature-only.txt"), "feature\n");
+      git(tmp, "add", "feature-only.txt");
+      git(tmp, "commit", "-q", "-m", "feature change");
+      const featureTip = git(tmp, "rev-parse", "HEAD");
+      git(tmp, "checkout", "-q", "main");
+      fs.writeFileSync(path.join(tmp, "main-only.txt"), "main\n");
+      git(tmp, "add", "main-only.txt");
+      git(tmp, "commit", "-q", "-m", "main change");
+      const mainTip = git(tmp, "rev-parse", "HEAD");
+
+      const status = runTaskJson(tmp, "delivery-status", "diverged", "--json");
+
+      expect((status.integration as Record<string, unknown>)).toMatchObject({
+        state: "integration_blocked",
+        conflict_state: "diverged",
+      });
+      expect(status.allowed_modes).toEqual(["pr", "retain"]);
+      expect(status.next_action).toBe("create_pr_or_retain_diverged_branches");
+      expect((status.base as Record<string, unknown>).head).toBe(mainTip);
+      expect((status.feature as Record<string, unknown>).head).toBe(featureTip);
+
+      const blocked = blockedReceipt(
+        runTask(tmp, "deliver", "diverged", "--mode", "local-merge", "--authorize", "--json"),
+      );
+
+      expect((blocked.operation as Record<string, unknown>).reason).toBe("delivery_state_unavailable");
+      expect(git(tmp, "rev-parse", "main")).toBe(mainTip);
+      expect(git(tmp, "rev-parse", "feature/diverged")).toBe(featureTip);
+    });
+
     it("blocks an authorized merge into a dirty target with a structured reason", () => {
       setDeliveryTask(tmp, "dirty-target", "feature/dirty-target");
       git(tmp, "add", "-A");

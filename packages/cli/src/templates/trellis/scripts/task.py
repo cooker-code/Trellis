@@ -66,6 +66,7 @@ from common.io import (
 )
 from common.task_utils import resolve_task_dir, run_task_hooks
 from common.tasks import iter_active_tasks, children_progress
+from common.workflow_selection import WORKFLOW_ID_RE, workflow_md_for_task
 from common.prototype_gate import (
     APPROVED_STATUS,
     approve_ui_prototype,
@@ -124,6 +125,23 @@ def _print_planning_errors(
     print(colored(t(heading_key), Colors.RED))
     for error in errors:
         print(f"  - {t('planning_gate.' + error)}")
+
+
+def _start_json_read_error(path: Path, reason: str | None) -> tuple[str, str]:
+    """Return localized start diagnostics for an invalid task record."""
+    suffix = {
+        "missing": "missing",
+        "invalid": "invalid",
+        "unreadable": "unreadable",
+        "not-object": "not_object",
+        "empty": "empty",
+        "undecodable": "undecodable",
+    }.get(reason, "unknown")
+    return (
+        t(f"task.start_json_{suffix}", path=path),
+        t(f"task.start_json_{suffix}_hint"),
+    )
+
 
 def _record_start_state(
     task_json_path: Path,
@@ -276,9 +294,12 @@ def cmd_start(args: argparse.Namespace) -> int:
         return 1
 
     task_json_path = full_path / FILE_TASK_JSON
-    task_data = read_json(task_json_path) if task_json_path.is_file() else {}
-    if not isinstance(task_data, dict):
-        task_data = {}
+    task_data, read_reason = read_json_checked(task_json_path)
+    if task_data is None:
+        problem, hint = _start_json_read_error(task_json_path, read_reason)
+        print(colored(problem, Colors.RED), file=sys.stderr)
+        print(hint, file=sys.stderr)
+        return 1
 
     # Versioned planning validation shares the prototype gate's no-side-effect
     # boundary. Legacy tasks return no errors and retain prior behavior.
@@ -489,6 +510,59 @@ def cmd_finish(args: argparse.Namespace) -> int:
 
     if task_json_path.is_file():
         run_task_hooks("after_finish", task_json_path, repo_root)
+    return 0
+
+
+# =============================================================================
+# Command: workflow
+# =============================================================================
+
+def cmd_workflow(args: argparse.Namespace) -> int:
+    """Set or clear the workflow selection on the current session's active task."""
+    repo_root = get_repo_root()
+    if args.clear and args.id:
+        print(colored(t("task.workflow_choose_one"), Colors.RED))
+        return 1
+    if not args.clear and not args.id:
+        print(colored(t("task.workflow_id_required"), Colors.RED))
+        return 1
+
+    active = resolve_active_task(repo_root)
+    if not active.task_path:
+        print(colored(t("task.no_current_task"), Colors.RED))
+        return 1
+    task_dir = repo_root / active.task_path
+    task_json_path = task_dir / FILE_TASK_JSON
+    data = read_json(task_json_path)
+    if not data:
+        print(colored(t("task.workflow_read_failed", path=task_json_path), Colors.RED))
+        return 1
+
+    if args.clear:
+        if data.pop("workflow", None) is None:
+            print(colored(t("task.workflow_not_set"), Colors.YELLOW))
+        elif not write_json(task_json_path, data):
+            print(colored(t("task.workflow_write_failed"), Colors.RED))
+            return 1
+        else:
+            print(colored(t("task.workflow_cleared"), Colors.GREEN))
+    else:
+        workflow_id = args.id
+        if not WORKFLOW_ID_RE.match(workflow_id):
+            print(colored(t("task.workflow_invalid", workflow=workflow_id), Colors.RED))
+            return 1
+        data["workflow"] = workflow_id
+        if not write_json(task_json_path, data):
+            print(colored(t("task.workflow_write_failed"), Colors.RED))
+            return 1
+        print(colored(t("task.workflow_set", workflow=workflow_id), Colors.GREEN))
+
+    effective = workflow_md_for_task(repo_root, task_dir)
+    try:
+        effective_display = effective.relative_to(repo_root).as_posix()
+    except ValueError:
+        effective_display = str(effective)
+    print(t("task.workflow_effective", path=effective_display))
     return 0
 
 
@@ -781,6 +855,7 @@ def main() -> int:
     p_create.add_argument("--base-branch", help=t("task.arg_create_base_branch"))
     p_create.add_argument("--meta", action="append", help=t("task.arg_meta"))
     p_create.add_argument("--no-start", action="store_true", help=t("task.arg_no_start"))
+    p_create.add_argument("--workflow", help=t("task.arg_create_workflow"))
     p_create.add_argument("--force", action="store_true", help="Overwrite an existing task on explicit request")
 
     # add-context
@@ -811,6 +886,11 @@ def main() -> int:
 
     # finish
     subparsers.add_parser("finish", help=t("task.arg_finish"))
+
+    # workflow
+    p_workflow = subparsers.add_parser("workflow", help=t("task.arg_workflow"))
+    p_workflow.add_argument("id", nargs="?", help=t("task.arg_workflow_id"))
+    p_workflow.add_argument("--clear", action="store_true", help=t("task.arg_workflow_clear"))
 
     # delivery lifecycle. The status command is intentionally read-only; the
     # write-capable command requires a mode-specific explicit flag/reason.
@@ -936,6 +1016,7 @@ def main() -> int:
         "start": cmd_start,
         "current": cmd_current,
         "finish": cmd_finish,
+        "workflow": cmd_workflow,
         "delivery-status": cmd_delivery_status,
         "deliver": cmd_deliver,
         "delivery-cleanup": cmd_delivery_cleanup,

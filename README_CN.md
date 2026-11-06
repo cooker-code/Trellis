@@ -77,7 +77,7 @@ trellis update --language zh
 
 若要持久使用中文，请在 `.trellis/config.yaml` 顶层添加 `language: zh`，然后运行 `trellis update`；改为 `language: en` 可切回英文。生成文件的路径和命令不会变化；缺少某个中文模板时，Trellis 会静默回落到英文。
 
-v0.6 beta 的中文基线已经交付。本地化 sidecars 会写入相同的 locale-neutral 路径；command 名称、JSON 契约、task status 值和原始路径输出保持稳定。
+本 beta 版本已经交付中文本地化基线。本地化 sidecars 会写入相同的 locale-neutral 路径；command 名称、JSON 契约、task status 值和原始路径输出保持稳定。
 
 ## 如何使用
 

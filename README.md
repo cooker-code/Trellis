@@ -77,7 +77,7 @@ trellis update --language zh
 
 To persist the choice, add the top-level setting `language: zh` to `.trellis/config.yaml`, then run `trellis update`. Switch back with `language: en`. Generated paths and commands stay unchanged; if a localized template is missing, Trellis silently falls back to English.
 
-The v0.6 beta Chinese baseline is shipped. Localized sidecars materialize at the same locale-neutral paths, while command names, JSON contracts, task status values, and raw path output remain stable.
+The Chinese localization baseline ships with this beta release. Localized sidecars materialize at the same locale-neutral paths, while command names, JSON contracts, task status values, and raw path output remain stable.
 
 ## How to Use
 

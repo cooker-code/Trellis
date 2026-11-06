@@ -50,12 +50,6 @@ export const commonTypes = readTemplate("scripts/common/types.py");
 export const commonTasks = readTemplate("scripts/common/tasks.py");
 export const commonTaskContext = readTemplate("scripts/common/task_context.py");
 export const commonTaskStore = readTemplate("scripts/common/task_store.py");
-export const commonPrototypeGate = readTemplate(
-  "scripts/common/prototype_gate.py",
-);
-export const commonPlanningGate = readTemplate(
-  "scripts/common/planning_gate.py",
-);
 export const commonSessionContext = readTemplate(
   "scripts/common/session_context.py",
 );
@@ -65,10 +59,21 @@ export const commonPackagesContext = readTemplate(
 export const commonWorkflowPhase = readTemplate(
   "scripts/common/workflow_phase.py",
 );
+export const commonWorkflowSelection = readTemplate(
+  "scripts/common/workflow_selection.py",
+);
 export const commonTrellisConfig = readTemplate(
   "scripts/common/trellis_config.py",
 );
+export const commonSpecMatch = readTemplate("scripts/common/spec_match.py");
+export const commonSpecInject = readTemplate("scripts/common/spec_inject.py");
 export const commonSafeCommit = readTemplate("scripts/common/safe_commit.py");
+export const commonPlanningGate = readTemplate(
+  "scripts/common/planning_gate.py",
+);
+export const commonPrototypeGate = readTemplate(
+  "scripts/common/prototype_gate.py",
+);
 export const commonDelivery = readTemplate("scripts/common/delivery.py");
 
 // Python scripts - main
@@ -123,12 +128,9 @@ function getLocalizedTemplate(
 ): string {
   const code = locale.toLowerCase();
   if (code === "en") return englishTemplate;
-
   const cacheKey = `${relativePath}:${code}`;
-  if (cacheKey in localizedTemplateCache) {
+  if (cacheKey in localizedTemplateCache)
     return localizedTemplateCache[cacheKey] ?? englishTemplate;
-  }
-
   const extensionIndex = relativePath.lastIndexOf(".");
   const localizedPath =
     extensionIndex === -1
@@ -139,7 +141,6 @@ function getLocalizedTemplate(
   return localized ?? englishTemplate;
 }
 
-/** Get config.yaml content for a locale, falling back to English when absent. */
 export function getConfigYamlTemplate(locale: string = "en"): string {
   return getLocalizedTemplate("config.yaml", locale, configYamlTemplateEn);
 }
@@ -210,13 +211,16 @@ export function getAllScripts(): Map<string, string> {
   scripts.set("common/tasks.py", commonTasks);
   scripts.set("common/task_context.py", commonTaskContext);
   scripts.set("common/task_store.py", commonTaskStore);
-  scripts.set("common/prototype_gate.py", commonPrototypeGate);
-  scripts.set("common/planning_gate.py", commonPlanningGate);
   scripts.set("common/session_context.py", commonSessionContext);
   scripts.set("common/packages_context.py", commonPackagesContext);
   scripts.set("common/workflow_phase.py", commonWorkflowPhase);
+  scripts.set("common/workflow_selection.py", commonWorkflowSelection);
   scripts.set("common/trellis_config.py", commonTrellisConfig);
+  scripts.set("common/spec_match.py", commonSpecMatch);
+  scripts.set("common/spec_inject.py", commonSpecInject);
   scripts.set("common/safe_commit.py", commonSafeCommit);
+  scripts.set("common/planning_gate.py", commonPlanningGate);
+  scripts.set("common/prototype_gate.py", commonPrototypeGate);
   scripts.set("common/delivery.py", commonDelivery);
   scripts.set("common/i18n.py", commonI18n);
   scripts.set("common/i18n_strings/__init__.py", commonI18nStringsInit);

@@ -20,17 +20,22 @@ When a Trellis task is useful, write a concise PRD with only these fixed section
 # Fill <package-or-layer> Trellis Specs
 
 ## Goal
-Write project-specific `.trellis/spec/` guidance for <scope>.
+1. Contributors can find and use project-specific `.trellis/spec/` guidance for <scope>.
 
 ## Requirements
-- Capture the project-specific guidance contributors need.
-- Keep the scope focused on this package or layer.
+### R1 Preserve
+
+- **R1.1 Capture project guidance**: capture the project-specific guidance contributors need.
+
+### R2 Boundary
+
+- **R2.1 Keep the scope focused**: keep the scope focused on this package or layer.
 
 ## User-visible Outcomes
-- [ ] Specs contain concrete examples and anti-patterns from the repository.
-- [ ] No placeholder text remains.
-- [ ] Index files match the final spec files.
-- [ ] Contributors can find and use the resulting guidance.
+- [ ] **O1 (R1.1)** Specs contain concrete examples and anti-patterns from the repository.
+- [ ] **O2 (R1.1)** No placeholder text remains.
+- [ ] **O3 (R2.1)** Index files match the final spec files.
+- [ ] **O4 (R1.1, R2.1)** Contributors can find and use the resulting guidance.
 ```
 
 ## Optional Helper Agents

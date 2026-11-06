@@ -58,13 +58,9 @@ import {
 // =============================================================================
 
 interface PlatformFunctions {
-  /** Configure platform during init with locale plus platform-specific options. */
-  configure: (
-    cwd: string,
-    language: SupportedLanguage,
-    options?: PlatformConfigureOptions,
-  ) => Promise<void>;
-  /** Collect locale-selected template files for update tracking. */
+  /** Configure platform during init (copy templates to project) */
+  configure: (cwd: string, options?: PlatformConfigureOptions) => Promise<void>;
+  /** Collect template files for update tracking. Undefined = platform skipped during update. */
   collectTemplates?: (language: SupportedLanguage) => Map<string, string>;
 }
 
@@ -82,16 +78,18 @@ function fromTemplates(
   collectTemplates: (language: SupportedLanguage) => Map<string, string>,
 ): PlatformFunctions {
   return {
-    configure: (cwd, language) =>
-      writeTemplateMap(cwd, collectTemplates(language)),
+    configure: (cwd, options) =>
+      writeTemplateMap(
+        cwd,
+        collectTemplates(options?.language ?? DEFAULT_LANGUAGE),
+      ),
     collectTemplates,
   };
 }
 
 const PLATFORM_FUNCTIONS: Record<AITool, PlatformFunctions> = {
   "claude-code": {
-    configure: (cwd, language, options) =>
-      configureClaude(cwd, { ...options, language }),
+    configure: configureClaude,
     collectTemplates: collectClaudeTemplates,
   },
   cursor: fromTemplates(collectCursorTemplates),
@@ -221,12 +219,7 @@ export function configurePlatform(
 ): Promise<void> {
   const normalizedOptions =
     typeof options === "string" ? { language: options } : options;
-  const language = normalizedOptions?.language ?? DEFAULT_LANGUAGE;
-  return PLATFORM_FUNCTIONS[platformId].configure(
-    cwd,
-    language,
-    normalizedOptions,
-  );
+  return PLATFORM_FUNCTIONS[platformId].configure(cwd, normalizedOptions);
 }
 
 /**
