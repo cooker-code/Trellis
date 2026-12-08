@@ -95,4 +95,3 @@ fix. Processes are terminated after the RPC assertions.
   because it cannot distinguish continuity from cross-window contamination.
 - Pi RPC startup may emit unrelated events. The process test will correlate RPC
   responses by request ID and assert only the two non-secret identity variables.
-
