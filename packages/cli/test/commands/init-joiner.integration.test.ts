@@ -138,6 +138,8 @@ describe("init() joiner onboarding", () => {
     const implement = fs.readFileSync(path.join(joiner, "implement.md"), "utf-8");
     expect(implement).toContain("workflow.md");
     expect(implement).toContain(".trellis/spec/");
+    expect(implement).toContain(".trellis/spec/test/index.md");
+    expect(implement).toContain(".trellis/spec/test/discovery.md");
     expect(implement).toContain("00-join-bob");
     // Fallback text for empty archive
     expect(implement).toContain("archive is empty");

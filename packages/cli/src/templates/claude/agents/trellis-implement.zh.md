@@ -28,6 +28,7 @@ tools: Read, Write, Edit, Bash, Glob, Grep
 实现前读取：
 - `.trellis/workflow.md`——项目 workflow
 - `.trellis/spec/`——开发规范
+- 存在时读取 `.trellis/spec/test/index.md`——这是固定项目测试规则入口，即使包发现未列出它。仅在项目接入、入口缺失／损坏／截断或相关证据冲突时读取 `discovery.md`。旧项目两者皆无时使用既有测试文档并报告缺口，不能虚构命令。
 - Task `prd.md`——需求文档
 - Task `design.md`——技术设计（如存在）
 - Task `implement.md`——执行计划（如存在）

@@ -1,6 +1,10 @@
 ---
 name: trellis-update-spec
 description: "将可执行契约和编码约定沉淀到 .trellis/spec/ 文档。适用于从调试、实现或讨论中学到值得为后续会话保留的重要知识时。"
+id: trellis-skill-update-spec
+type: skill
+title: Trellis 更新编码规范
+status: active
 ---
 
 # 更新 Code-Spec——沉淀可执行契约
@@ -8,6 +12,8 @@ description: "将可执行契约和编码约定沉淀到 .trellis/spec/ 文档�
 当你从调试、实现或讨论中学到有价值的内容时，使用此流程更新相关 code-spec 文档。
 
 **时机**：完成 Task、修复缺陷或发现新模式之后。
+
+新建或修改长期规范和指南时，使用 `trellis-spec`、稳定 `id`、明确 `title` 与真实状态；保留已有 YAML、注释和正文。Task 完成不会自动使其成为 `active`。`trellis-prd` 的 `draft` → `implemented` 仅由归档生命周期处理，`trellis-doc` 不自动转换状态。
 
 ---
 

@@ -4,6 +4,8 @@
 
 **时机**：完成 Task、修复缺陷或发现新模式之后。
 
+新建或修改长期规范和指南时，使用 `trellis-spec`、稳定 `id`、明确 `title` 与真实状态；保留已有 YAML、注释和正文。Task 完成不会自动使其成为 `active`。`trellis-prd` 的 `draft` → `implemented` 仅由归档生命周期处理，`trellis-doc` 不自动转换状态。
+
 ---
 
 ## Code-Spec 优先规则（关键）

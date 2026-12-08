@@ -4,6 +4,8 @@ When you learn something valuable (from debugging, implementing, or discussion),
 
 **Timing**: After completing a task, fixing a bug, or discovering a new pattern
 
+New or changed durable specifications and guides use `trellis-spec` with stable `id`, clear `title`, and truthful status; preserve existing YAML, comments, and body text. Task completion does not make them `active`. Only the archive lifecycle changes a `trellis-prd` from `draft` to `implemented`; `trellis-doc` has no automatic state transition.
+
 ---
 
 ## Code-Spec First Rule (CRITICAL)

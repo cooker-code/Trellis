@@ -2,6 +2,8 @@
 
 Wrap up the current session: archive the active task (and any other completed-but-unarchived tasks the user wants to clean up) and record the session journal. Code commits are NOT done here — those happen in workflow Phase 3.4 before you invoke this command.
 
+Before archiving, confirm ordinary Trellis documents have been checked against the workflow's three-type contract. `task.json` remains the execution-state authority. Only existing archive logic changes `trellis-prd` from `draft` to `implemented`; `trellis-spec` and `trellis-doc` neither become active nor change state when a task completes.
+
 ## Step 1: Survey current state
 
 ```bash
@@ -43,6 +45,8 @@ Then route:
 - **Genuinely unsure** — ask the user once: "Are `<list>` this task's work I forgot to commit, or another window's? (commit / ignore)" — then route per their answer.
 
 ## Step 3: Verify delivery, then archive task(s)
+
+Before calling `delivery-status`, review the Task's required verification: each command/result must apply to the version delivered; record reused evidence only when relevant inputs stayed unchanged. A failed, unavailable, zero-test, or all-skipped required check remains an unmet verification item, with its reason, impact, and cleanup outcome. Do not describe it as all checks passed and do not archive solely because code is complete; return to the normal Task flow or request the needed authorization/environment.
 
 Before archive, run:
 

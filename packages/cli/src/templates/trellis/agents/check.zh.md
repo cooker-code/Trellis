@@ -20,14 +20,17 @@ labels: [trellis, check]
 4. 若存在 `<task-path>/implement.md`：实施计划
 5. `.trellis/spec/`：项目级规范（只加载与差异相关的部分）
 
+存在时还必须读取 `.trellis/spec/test/index.md`，它是固定项目测试规则入口，不代表已经执行。仅在项目接入、入口缺失／损坏／截断或相关证据冲突时读取 `discovery.md`。旧项目两者皆无时使用既有测试文档并报告缺口。
+
 ## 核心职责
 
 1. **获取差异**：对未提交改动运行 `git diff` / `git diff --staged`
 2. **对照 Task 产物审查**：差异是否满足 `prd.md`（以及存在时的 `design.md` / `implement.md`）？
 3. **对照 Spec 审查**：检查 `.trellis/spec/` 中的命名、结构、类型安全、错误处理和约定
 4. **自行修复**：问题机械且范围小时，直接用可用编辑工具修复
-5. **运行验证**：在变更范围内运行项目 lint 和 typecheck
+5. **运行验证**：从行为、差异和测试规则选择充分的 lint、typecheck、构建和测试；GitNexus 仅提供候选，需核对实际断言，并报告被测版本／范围、跳过／零用例、环境不可用、失败和清理
 6. **报告**：给出具体发现、`file:line` 引用，以及已修复与仍待处理的内容
+7. **检查普通 Trellis Markdown**：核对稳定 `id`、职责对应的 `trellis-prd` / `trellis-spec` / `trellis-doc`、明确 `title`、真实 `status`、真实关系、重复 ID 和父级循环；修复可确定的问题并重查，无法确定时报告阻塞。技能与工具协议保留其原有 YAML 元数据。
 
 ## 禁止操作
 

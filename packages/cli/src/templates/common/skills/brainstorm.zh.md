@@ -36,6 +36,8 @@ TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>"
 
 `task.py create` 会创建默认 `prd.md`。在提出后续问题前，先用当前理解更新该文件。
 
+更新规划材料时使用 Trellis Markdown 合同：`prd.md` 为 `trellis-prd`；`design.md`、`implement.md` 与 `research/` 材料为 `trellis-doc`。普通文档保留或补齐稳定 `id`、对应 `type`、`title` 与真实 `status`；新建或推断内容使用 `draft`，修改已有文档时保留其真实生命周期。保留已有 YAML、正文和真实关系。技能与其他工具协议文件不套用此合同。
+
 ## 规划流程
 
 1. 将用户请求和初始已知事实记录到 `prd.md`。
@@ -162,6 +164,12 @@ TASK_DIR=$({{PYTHON_CMD}} ./.trellis/scripts/task.py create "<short task title>"
 推导为 `lightweight` 的 Task 可以只有 `prd.md`。推导为 `complex` 的 Task 必须在 `task.py start` 前具备 `prd.md`、`design.md` 和 `implement.md`；`pending` Task 不能 `start`。
 
 `implement.md` 不能替代 `implement.jsonl`。在派发 Sub-agent 的 workflow 中，`implement.jsonl` 和 `check.jsonl` 必须各自在 `task.py start` 前包含至少一条真实的 Spec/调研记录；种子 `_example` 行不计入。内联 workflow 跳过此 JSONL 门禁，因为 Phase 2 通过 `trellis-before-dev` 加载上下文。
+
+## 测试规划边界
+
+规划时读取 .trellis/spec/test/index.md 及适用的项目引用。仅在接入、入口缺失／损坏，或相关事实过时／冲突时使用 .trellis/spec/test/discovery.md。旧项目两者皆无时使用既有测试文档并报告缺口；不虚构命令，也不把无关测试设施、历史覆盖或持续集成改造变成完成条件。
+
+项目测试规则是长期知识。普通 PRD 记录本次预期行为、必要边界和验证方式；复杂风险在已有设计／执行材料补选测和环境。整理上下文时，只把真实、适用的测试入口与链接的规范／调研路径加入 implement.jsonl 和 check.jsonl；创建 Task 时清单仍为空。不增加独立测试计划、强制矩阵或逐轮测试驱动开发报告。
 
 ## PRD 收敛整理
 

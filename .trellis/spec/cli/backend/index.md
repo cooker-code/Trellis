@@ -1,3 +1,9 @@
+---
+id: trellis-cli-backend-guidelines
+type: trellis-spec
+title: CLI Backend Development Guidelines
+status: draft
+---
 # Backend Development Guidelines
 
 > Best practices for backend development in this project.
@@ -25,6 +31,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Trellis Core SDK](./trellis-core-sdk.md) | `@mindfoldhq/trellis-core` / CLI package boundary, public exports, build and versioning contracts | Done |
 | [Platform Integration](./platform-integration.md) | How to add support for new AI CLI platforms | Done |
 | [Workflow-State Contract](./workflow-state-contract.md) | Per-turn breadcrumb subsystem: marker syntax, status writers, lifecycle events, reachability | Done |
+| [ThinkRail Markdown](./thinkrail-markdown.md) | Native PRD and spec identities, draft/implemented lifecycle and preservation | Draft |
 | [Configurator Shared Helpers](./configurator-shared.md) | `configurators/shared.ts` public surface: placeholder substitution, write helpers, pull-based prelude, cross-configurator invariants | Done |
 | [`tl mem` Command](./commands-mem.md) | Cross-platform AI session memory: subcommands, schemas, indexing, cleaning pipeline, search relevance | Done |
 | [`trellis upgrade` Command](./commands-upgrade.md) | Global CLI self-upgrade wrapper: channel inference, npm invocation, failure behavior | Done |
@@ -36,6 +43,7 @@ This directory contains guidelines for backend development. Fill in each file wi
 | [Uninstall Scrubbers](./uninstall-scrubbers.md) | Pure scrubber contract for structured config files (`settings.json`, `hooks.json`, `package.json`, `config.toml`) | Done |
 | [`trellis channel` Command](./commands-channel.md) | Multi-agent collaboration runtime: events.jsonl protocol, per-worker supervisor, provider adapters (claude / codex), project buckets, ephemeral / run lifecycle, ShutdownController state machine | Done |
 | [Task Git Delivery Commands](./commands-task-delivery.md) | Local delivery receipts, explicitly authorized fast-forward integration, PR dry-run, retention, and safe worktree or branch cleanup | Done |
+| [Testing Workflow Integration](./testing-workflow.md) | Shared test spec generation, create-only ownership, onboarding and Task loading | Draft |
 | [Spec Injection](./spec-injection.md) | Path-scoped on-demand spec injection: frontmatter `paths:` contract, glob matching, PostToolUse hook flow, ticket-refresh state machine, identity ladder, character budgets, platform matrix | Done |
 
 ---
@@ -66,6 +74,8 @@ Before writing backend code, read the relevant guidelines based on your task:
 - Editing `commands/channel/**` (events.jsonl protocol, supervisors, adapters, project buckets, channel-lifecycle commands) → [commands-channel.md](./commands-channel.md)
 - Editing `task.py delivery-status`, `deliver`, `delivery-cleanup`, `common/delivery.py`, or finish-work delivery routing → [commands-task-delivery.md](./commands-task-delivery.md)
 - Editing `shared-hooks/inject-spec-context.py`, `common/spec_match.py`, or `common/spec_inject.py` (or any spec file's `paths:` frontmatter) → [spec-injection.md](./spec-injection.md)
+
+For test-spec generation or testing lifecycle changes, read [testing-workflow.md](./testing-workflow.md) and the shared [test workflow](../../test/index.md).
 
 Also read [unit-test/conventions.md](../unit-test/conventions.md) — specifically the "When to Write Tests" section.
 

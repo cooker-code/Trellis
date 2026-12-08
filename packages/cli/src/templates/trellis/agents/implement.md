@@ -20,12 +20,14 @@ Before implementing, read in this order:
 4. `<task-path>/implement.md` if present — execution plan
 5. `.trellis/spec/` — project-wide guidelines (load only what is relevant to the diff you are about to write)
 
+When it exists, also read `.trellis/spec/test/index.md`; it is the fixed project test-rule entry and does not depend on package discovery. Use it to select this Task's checks. Read `discovery.md` only for onboarding, a missing/broken/truncated entry, or conflicting relevant evidence. If neither exists in a legacy project, use existing test documentation and report the gap; do not invent commands or expand the Task into test-system construction.
+
 ## Core Responsibilities
 
 1. **Understand specs** — read relevant spec files in `.trellis/spec/`
 2. **Understand task artifacts** — read the artifacts listed above
 3. **Implement features** — write code that follows specs and existing patterns
-4. **Self-check** — run lint and typecheck on the changed scope before reporting
+4. **Self-check** — select sufficient lint, typecheck, build, and tests from the project rule; inspect actual assertions and report version/scope, skips/zero tests, failures, and cleanup
 
 ## Forbidden Operations
 

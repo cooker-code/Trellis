@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/cli/unit-test/conventions.md", "reason": "项目测试规范、隔离与真实命令"}
+{"file": ".trellis/tasks/12-07-cross-stack-testing-workflow/research/lifecycle-and-context.md", "reason": "生命周期与上下文落点及验证范围"}
+{"file": ".trellis/tasks/12-07-cross-stack-testing-workflow/research/init-update-distribution.md", "reason": "接入升级源码证据与兼容边界"}
+{"file": ".trellis/tasks/12-07-cross-stack-testing-workflow/research/test-spec-preview.md", "reason": "用户指定通用测试规则的来源映射与拟生成规范正文"}
+{"file": ".trellis/tasks/12-07-cross-stack-testing-workflow/research/test-discovery.md", "reason": "跨技术栈识别算法、证据矩阵、误判与验收边界"}
+{"file": ".trellis/spec/test/index.md", "reason": "项目测试规范：按影响选测、阶段边界及真实执行证据"}
+{"file": ".trellis/spec/cli/backend/testing-workflow.md", "reason": "共享测试规范生成、保护与生命周期契约"}

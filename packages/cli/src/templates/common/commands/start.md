@@ -33,6 +33,8 @@ cat .trellis/spec/<package>/<layer>/index.md   # for each relevant layer
 
 Index files list the specific guideline docs to read when you actually start coding.
 
+Also read `.trellis/spec/test/index.md` when it exists. It is the fixed project test-rule entry; use `discovery.md` only during onboarding or when that entry is missing, broken, or contradicted by relevant evidence. A legacy project with no entry must use its existing test documentation and surface the gap.
+
 ## Step 4: Decide next action
 From Step 1 you know the current task and status. Check the task directory:
 

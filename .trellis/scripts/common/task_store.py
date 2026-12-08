@@ -43,7 +43,7 @@ from .git import (
     stderr_indicates_index_lock,
 )
 from .i18n import get_locale, t
-from .io import describe_json_read_failure, read_json, read_json_checked, write_json
+from .io import describe_json_read_failure, read_json, read_json_checked, write_json, write_text_atomic
 from .log import Colors, colored
 from .paths import (
     DEVELOPER_HINT,
@@ -72,6 +72,7 @@ from .task_utils import (
 from .workflow_selection import DIR_WORKFLOWS, WORKFLOW_ID_RE
 from .prototype_gate import MANIFEST_RELATIVE_PATH, PENDING_STATUS
 from .planning_gate import render_ui_prototype_block, seed_planning_meta
+from .thinkrail import implemented_prd_metadata, with_prd_metadata
 
 
 # =============================================================================
@@ -647,8 +648,12 @@ def cmd_create(args: argparse.Namespace) -> int:
     prd_path = task_dir / "prd.md"
     if not prd_path.exists():
         prd_path.write_text(
-            _default_prd_content(
-                args.title, description, ui_task=meta.get("ui") == "true"
+            with_prd_metadata(
+                _default_prd_content(
+                    args.title, description, ui_task=meta.get("ui") == "true"
+                ),
+                task_data["id"],
+                args.title,
             ),
             encoding="utf-8",
         )
@@ -1428,6 +1433,24 @@ def cmd_archive(args: argparse.Namespace) -> int:
                 )
                 return 1
 
+            # Validate Markdown before changing task state. Preserve custom
+            # frontmatter and the original PRD body when marking implementation.
+            prd_path = task_dir / "prd.md"
+            original_prd = updated_prd = None
+            try:
+                if prd_path.is_file():
+                    with prd_path.open(encoding="utf-8", newline="") as stream:
+                        original_prd = stream.read()
+                    updated_prd = implemented_prd_metadata(
+                        original_prd,
+                        str(data.get("id") or task_dir.name),
+                        str(data.get("title") or task_dir.name),
+                    )
+            except (OSError, ValueError) as error:
+                print(f"Not archived: {prd_path}: {error}", file=sys.stderr)
+                return 1
+
+            original_task_data = dict(data)
             data["status"] = "completed"
             data["completedAt"] = today
             if not write_json(task_json_path, data):
@@ -1438,6 +1461,13 @@ def cmd_archive(args: argparse.Namespace) -> int:
                     "with the wrong status.",
                     file=sys.stderr,
                 )
+                return 1
+
+            if updated_prd is not None and updated_prd != original_prd and not write_text_atomic(prd_path, updated_prd):
+                _report_write_failure(prd_path)
+                if not write_json(task_json_path, original_task_data):
+                    _report_write_failure(task_json_path)
+                    print("Task status rollback failed; inspect task.json before retrying.", file=sys.stderr)
                 return 1
 
             # Handle subtask relationships on archive.

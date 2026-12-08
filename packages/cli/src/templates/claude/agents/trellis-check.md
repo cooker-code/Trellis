@@ -27,6 +27,7 @@ Look for the `<!-- trellis-hook-injected -->` marker in your input above.
 
 Before checking, read:
 - `.trellis/spec/` - Development guidelines
+- `.trellis/spec/test/index.md` when it exists — the fixed project test-rule entry; loading it does not prove checks ran. Read `discovery.md` only for onboarding, a missing/broken/truncated entry, or conflicting relevant evidence. If a legacy project has neither file, use its existing testing documentation and report the gap.
 - Task `prd.md` - Requirements document
 - Task `design.md` - Technical design (if exists)
 - Task `implement.md` - Execution plan (if exists)

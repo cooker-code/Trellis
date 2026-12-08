@@ -29,6 +29,7 @@ import {
   type WriteMode,
 } from "../utils/file-writer.js";
 import { emptyTaskJson, type TaskJson } from "../utils/task-json.js";
+import { withThinkRailMetadata } from "../utils/thinkrail-markdown.js";
 import {
   detectProjectType,
   detectMonorepo,
@@ -37,6 +38,7 @@ import {
   type DetectedPackage,
 } from "../utils/project-detector.js";
 import { initializeHashes, removeHash } from "../utils/template-hash.js";
+import { writeFileAtomic } from "../utils/atomic-write.js";
 import {
   NATIVE_WORKFLOW_ID,
   resolveWorkflowTemplate,
@@ -94,6 +96,39 @@ function collectSpecPaths(cwd: string): Set<string> {
   };
   walk(specRoot);
   return paths;
+}
+
+const SHARED_TEST_SPEC_PATHS = [
+  ".trellis/spec/test/index.md",
+  ".trellis/spec/test/discovery.md",
+] as const;
+
+/**
+ * Preserve the two project-owned testing entry points across an explicit
+ * remote-spec replacement. Remote overwrite intentionally replaces every
+ * other Spec file; these paths are the exception promised by the shared test
+ * workflow contract.
+ */
+function captureSharedTestSpecs(cwd: string): Map<string, string> {
+  const captured = new Map<string, string>();
+  for (const relativePath of SHARED_TEST_SPEC_PATHS) {
+    const fullPath = path.join(cwd, relativePath);
+    if (fs.existsSync(fullPath)) {
+      captured.set(relativePath, fs.readFileSync(fullPath, "utf-8"));
+    }
+  }
+  return captured;
+}
+
+function restoreSharedTestSpecs(
+  cwd: string,
+  captured: ReadonlyMap<string, string>,
+): void {
+  for (const [relativePath, content] of captured) {
+    const fullPath = path.join(cwd, relativePath);
+    fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+    writeFileAtomic(fullPath, content);
+  }
 }
 
 export function isSupportedPythonVersion(versionOutput: string): boolean {
@@ -339,7 +374,15 @@ function writeTaskSkeleton(
       JSON.stringify(taskJson, null, 2),
       "utf-8",
     );
-    fs.writeFileSync(path.join(taskDir, FILE_NAMES.PRD), prdContent, "utf-8");
+    fs.writeFileSync(
+      path.join(taskDir, FILE_NAMES.PRD),
+      withThinkRailMetadata(prdContent, {
+        id: `trellis-prd-${taskJson.id}`,
+        type: "trellis-prd",
+        title: taskJson.title,
+      }),
+      "utf-8",
+    );
     for (const [name, content] of Object.entries(extraArtifacts)) {
       fs.writeFileSync(path.join(taskDir, name), content, "utf-8");
     }
@@ -362,18 +405,28 @@ function getBootstrapChecklistItems(
 ): string[] {
   if (packages && packages.length > 0) {
     const items = packages.map((pkg) => `Fill guidelines for ${pkg.name}`);
+    items.push("Adapt the shared testing guidance to project evidence");
     items.push("Add code examples");
     return items;
   }
   if (projectType === "frontend") {
-    return ["Fill frontend guidelines", "Add code examples"];
+    return [
+      "Fill frontend guidelines",
+      "Adapt the shared testing guidance to project evidence",
+      "Add code examples",
+    ];
   }
   if (projectType === "backend") {
-    return ["Fill backend guidelines", "Add code examples"];
+    return [
+      "Fill backend guidelines",
+      "Adapt the shared testing guidance to project evidence",
+      "Add code examples",
+    ];
   }
   return [
     "Fill backend guidelines",
     "Fill frontend guidelines",
+    "Adapt the shared testing guidance to project evidence",
     "Add code examples",
   ];
 }
@@ -383,15 +436,22 @@ function getBootstrapRelatedFiles(
   packages?: DetectedPackage[],
 ): string[] {
   if (packages && packages.length > 0) {
-    return packages.map((pkg) => `.trellis/spec/${sanitizePkgName(pkg.name)}/`);
+    return [
+      ".trellis/spec/test/",
+      ...packages.map((pkg) => `.trellis/spec/${sanitizePkgName(pkg.name)}/`),
+    ];
   }
   if (projectType === "frontend") {
-    return [".trellis/spec/frontend/"];
+    return [".trellis/spec/test/", ".trellis/spec/frontend/"];
   }
   if (projectType === "backend") {
-    return [".trellis/spec/backend/"];
+    return [".trellis/spec/test/", ".trellis/spec/backend/"];
   }
-  return [".trellis/spec/backend/", ".trellis/spec/frontend/"];
+  return [
+    ".trellis/spec/test/",
+    ".trellis/spec/backend/",
+    ".trellis/spec/frontend/",
+  ];
 }
 
 function getBootstrapImplementContent(
@@ -409,7 +469,7 @@ function getBootstrapImplementContent(
 **You (the AI) are running this task. The developer does not read this file.**
 
 The developer just ran \`trellis init\` on this project for the first time.
-\`.trellis/\` now exists with empty spec scaffolding, and this bootstrap task
+\`.trellis/\` now exists with starter spec scaffolding, and this bootstrap task
 exists under \`.trellis/tasks/\`. When they want to work on it, they should start
 this task from a session that provides Trellis session identity.
 
@@ -461,6 +521,22 @@ ${checklistMarkdown}
 | \`.trellis/spec/frontend/quality-guidelines.md\` | Linting, testing, accessibility |
 `;
 
+  const testingSection = `
+
+### Shared testing guidance (read and adapt in this order)
+
+| File | What to do |
+|------|------------|
+| \`.trellis/spec/test/discovery.md\` | **Read first.** Inspect manifests, test configuration, scripts, CI definitions, wrappers, and real test files. Record only evidence-backed commands, scopes, boundaries, and constraints; do not infer a test command or CI outcome from a dependency name alone. |
+| \`.trellis/spec/test/index.md\` | **Read after discovery.** Keep its cross-stack baseline, then adapt it to the facts found: actual unit/integration commands, affected-test selection, CI stages, isolation/cleanup rules, existing test documents, and manual gates. Link project-owned test docs instead of duplicating them. |
+
+The testing entry point is shared by every package. For a monorepo, describe
+package-specific commands and ownership beneath this entry point instead of
+creating disconnected test rules under each package. Do not create or modify
+CI configuration, install a test framework, or claim a command passed unless
+the developer asks for that separate work and the command was run.
+`;
+
   const footer = `
 
 ### Thinking guides (already populated)
@@ -499,6 +575,12 @@ Scan real code to discover patterns. Before writing each spec file:
 - Find 2-3 real examples of each pattern in the codebase.
 - Reference real file paths (not hypothetical ones).
 - Document anti-patterns the team clearly avoids.
+
+For testing guidance, start with \`.trellis/spec/test/discovery.md\` and use
+its evidence rules. Then revise \`.trellis/spec/test/index.md\` to describe
+the project's real test lifecycle and link existing project test documents.
+Never replace existing test specifications merely because the starter text is
+more general.
 
 ### Step 3: Document reality, not ideals
 
@@ -573,6 +655,7 @@ etc.) I can pull from, or should I scan the codebase from scratch?"
     content += backendSection;
     content += frontendSection;
   }
+  content += testingSection;
   content += footer;
 
   return content;
@@ -766,6 +849,11 @@ File layout (mention when they ask "where does what live"):
 
 - Summarize \`.trellis/spec/\` for them — what coding conventions this
   specific team enforces.
+- Start test-related questions at \`.trellis/spec/test/index.md\`. It is the
+  shared entry point for unit, integration, and CI expectations; consult
+  \`.trellis/spec/test/discovery.md\` when test commands or CI facts need to
+  be re-identified from the repository. Existing linked project test docs
+  remain the detailed source of truth.
 - Point at the last 5 entries in \`.trellis/tasks/archive/\` as a rhythm
   example of how people actually work here. **If archive is empty** (the
   project just started), skip this — don't invent examples.
@@ -1910,6 +1998,7 @@ export async function init(options: InitOptions): Promise<void> {
   // Download Remote Template (if selected or direct registry download)
   // ==========================================================================
 
+  const preservedTestSpecs = new Map<string, string>();
   let useRemoteTemplate = false;
   let registrySpecConfigToPersist: SpecRegistryConfig | null = null;
 
@@ -1920,6 +2009,11 @@ export async function init(options: InitOptions): Promise<void> {
 
     // Find pre-fetched SpecTemplate to avoid double-fetch
     const prefetched = fetchedTemplates.find((t) => t.id === selectedTemplate);
+    if (templateStrategy === "overwrite") {
+      for (const [relativePath, content] of captureSharedTestSpecs(cwd)) {
+        preservedTestSpecs.set(relativePath, content);
+      }
+    }
 
     const result = await downloadTemplateById(
       cwd,
@@ -1982,6 +2076,11 @@ export async function init(options: InitOptions): Promise<void> {
       }
     }
 
+    if (templateStrategy === "overwrite") {
+      for (const [relativePath, content] of captureSharedTestSpecs(cwd)) {
+        preservedTestSpecs.set(relativePath, content);
+      }
+    }
     const result = await downloadRegistryDirect(
       cwd,
       registry,
@@ -2009,6 +2108,10 @@ export async function init(options: InitOptions): Promise<void> {
         ),
       );
     }
+  }
+
+  if (useRemoteTemplate && preservedTestSpecs.size > 0) {
+    restoreSharedTestSpecs(cwd, preservedTestSpecs);
   }
 
   // ==========================================================================
@@ -2117,6 +2220,12 @@ export async function init(options: InitOptions): Promise<void> {
     }
     if (specFilesToHash.size > 0) {
       updateHashes(cwd, specFilesToHash);
+    }
+    // These files were restored as project-owned content after remote
+    // replacement. They must not become remote-template managed merely
+    // because the surrounding Spec directory was rehashed.
+    for (const relativePath of preservedTestSpecs.keys()) {
+      removeHash(cwd, relativePath);
     }
   }
   if (hashedCount > 0) {

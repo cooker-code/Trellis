@@ -38,6 +38,8 @@ cat .trellis/spec/<package>/<layer>/index.md   # 对每个相关层执行
 
 真正开始编码时，索引文件会列出需要读取的具体规范文档。
 
+存在时也读取 `.trellis/spec/test/index.md`。这是固定项目测试规则入口，不依赖 packages 输出；只有项目接入、入口缺失／损坏或相关证据冲突时才读取 `discovery.md`。旧项目无入口时使用既有测试文档并报告缺口。
+
 ## Step 4：决定下一步操作
 通过 Step 1，你已经知道当前 Task 和状态。检查 Task 目录：
 

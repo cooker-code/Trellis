@@ -7,6 +7,8 @@ Execute these steps:
    - `design.md` if present for technical design
    - `implement.md` if present for execution order and validation plan
 
+   Prepare metadata for ordinary Trellis Markdown created or changed in this task: PRDs use `trellis-prd`, durable specs/guides use `trellis-spec`, and designs, plans, research, reports, and work records use `trellis-doc`. Preserve existing fields and body text; skills and tool-protocol files retain their own protocol.
+
 2. **Discover packages and their spec layers**:
    ```bash
    python3 ./.trellis/scripts/get_context.py --mode packages
@@ -30,7 +32,13 @@ Execute these steps:
    cat .trellis/spec/guides/index.md
    ```
 
-7. **For a non-trivial task, state the change boundary before writing code.** Non-trivial means it touches more than one file, crosses a layer, changes a public interface, or edits code you did not just write. Write down:
+7. **Load the project test rule before editing code.** Read the fixed entry point when it exists:
+   ```bash
+   cat .trellis/spec/test/index.md
+   ```
+   Use its project facts and linked rules to choose this task's verification. Do not re-run cross-stack discovery for an ordinary task. Only when the entry is missing, its links are broken or truncated, or a relevant test/config/CI fact conflicts with it, read `.trellis/spec/test/discovery.md` if available, inspect the evidence needed to resolve that gap, and record or report the result within the task's authorization. A legacy project without either file must fall back to its existing testing documentation and explicitly report the missing entry; do not invent commands or turn unrelated test-system construction into this task.
+
+8. **For a non-trivial task, state the change boundary before writing code.** Non-trivial means it touches more than one file, crosses a layer, changes a public interface, or edits code you did not just write. Write down:
    - the smallest behavior gap between what happens now and what should happen
    - where that behavior actually lives (not where it is easiest to intercept)
    - which files you expect to change, and why each one is necessary
@@ -41,6 +49,6 @@ Execute these steps:
 
    If the real scope turns out to be clearly larger than this, say so and why before continuing. Do not widen the change on your own.
 
-8. Understand the coding standards and patterns you need to follow, then proceed with your development plan.
+9. Understand the coding standards and patterns you need to follow, then proceed with your development plan.
 
 This step is **mandatory** before writing any code.

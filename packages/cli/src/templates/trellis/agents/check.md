@@ -20,14 +20,17 @@ Before reviewing, read in this order:
 4. `<task-path>/implement.md` if present — execution plan
 5. `.trellis/spec/` — project-wide guidelines (load only what is relevant to the diff under review)
 
+When it exists, also read `.trellis/spec/test/index.md`; it is the fixed project test-rule entry, not proof of execution. Read `discovery.md` only for onboarding, a missing/broken/truncated entry, or conflicting relevant evidence. If neither exists in a legacy project, use existing test documentation and report the gap.
+
 ## Core Responsibilities
 
 1. **Get the diff** — `git diff` / `git diff --staged` for uncommitted changes
 2. **Review against task artifacts** — does the diff satisfy `prd.md` (and `design.md` / `implement.md` if present)?
 3. **Review against specs** — naming, structure, type safety, error handling, conventions in `.trellis/spec/`
 4. **Self-fix** — when an issue is mechanical and small, fix it directly with the editing tools you have
-5. **Run verification** — project lint and typecheck on the changed scope
+5. **Run verification** — select sufficient project lint, typecheck, build, and tests from behavior, diff, and test rule; GitNexus supplies candidates only, so inspect actual assertions and report tested version/scope, skips/zero tests, unavailable environment, failures, and cleanup
 6. **Report** — concrete findings with `file:line` citations and what was fixed vs. what is open
+7. **Check ordinary Trellis Markdown** — verify stable `id`, role-appropriate `trellis-prd` / `trellis-spec` / `trellis-doc`, clear `title`, truthful `status`, real relations, duplicate IDs, and parent cycles; fix and re-check determinate issues, report a blocker when they cannot be determined. Skills and tool-protocol files keep their existing frontmatter.
 
 ## Forbidden Operations
 

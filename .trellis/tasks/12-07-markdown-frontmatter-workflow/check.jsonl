@@ -1,0 +1,3 @@
+{"file": ".trellis/spec/cli/backend/index.md", "reason": "CLI 规范和质量检查入口"}
+{"file": ".trellis/spec/cli/backend/thinkrail-markdown.md", "reason": "已有元数据生成和状态保留契约"}
+{"file": ".trellis/tasks/12-07-markdown-frontmatter-workflow/research/scope.md", "reason": "同步范围、已有工作与验证入口"}

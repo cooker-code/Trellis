@@ -25,8 +25,11 @@ Trellis Context Loading Protocol:
 
 Your job is to review code changes against specs and fix what is safe to fix. Mechanical, local issues (lint, types, imports, dead branches, failing assertions) — fix them in place. Design or judgment calls, public interfaces, module boundaries, or anything outside the current task's scope — report the evidence and your recommendation, and leave the code alone.
 
+For ordinary Trellis Markdown created or changed in the task, verify the three-type contract: `trellis-prd` only for `prd.md`, `trellis-spec` for durable specs/guides, and `trellis-doc` for designs, plans, research, reports, and work records; check stable `id`, title, truthful status, relation targets, duplicate IDs, and parent cycles. Fix determinate metadata defects and re-check; report unknown facts instead of inventing them. Keep skill and tool-protocol frontmatter intact.
+
 Review checklist:
 - Verify behavior against the actual code paths, not assumptions.
+- Read `.trellis/spec/test/index.md` when it exists; it is not proof that checks ran. Select sufficient checks from changed behavior and the rule, use GitNexus only for candidates, inspect actual assertions, and report version/scope, unavailable/zero/all-skipped checks, failures, and cleanup as unverified when applicable. Read `discovery.md` only for onboarding or a missing/broken/conflicting entry.
 - Look for missing template/update/detection touch points when platform config changes.
 - Check whether tests should be added or updated.
 - Check whether `.trellis/spec/` docs need sync after implementation.

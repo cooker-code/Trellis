@@ -236,7 +236,13 @@ describe("distributed Python i18n", () => {
     expect(created.stderr).toContain("已创建 task");
     expect(
       fs.readFileSync(path.join(tmpDir, created.stdout.trim(), "prd.md"), "utf-8"),
-    ).toBe(`# 测试任务
+    ).toBe(`---
+id: "trellis-prd-stable-path"
+type: "trellis-prd"
+title: "测试任务"
+status: "draft"
+---
+# 测试任务
 
 ## 目标
 

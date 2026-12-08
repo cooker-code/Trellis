@@ -317,6 +317,64 @@ describe("workflow i18n structural parity", () => {
     );
   });
 
+  it("does not mistake body horizontal rules for YAML frontmatter", () => {
+    const bodyWithRules = [
+      "## 正文",
+      "",
+      "---",
+      "",
+      "This English body sentence remains untranslated.",
+      "",
+      "---",
+    ].join("\n");
+
+    expect(
+      checkChineseWorkflowCompleteness(bodyWithRules, bodyWithRules),
+    ).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "translation completeness",
+          message: expect.stringContaining("untranslated English prose"),
+        }),
+      ]),
+    );
+  });
+
+  it("ignores only leading YAML frontmatter machine fields", () => {
+    const englishWithFrontmatter = [
+      "---",
+      'title: "English machine title"',
+      "type: trellis-spec",
+      "---",
+      "## Heading",
+      "",
+      "English body sentence.",
+    ].join("\n");
+    const chineseWithFrontmatter = [
+      "---",
+      'title: "English machine title"',
+      "type: trellis-spec",
+      "---",
+      "## 标题",
+      "",
+      "中文正文。",
+    ].join("\n");
+
+    expect(
+      checkChineseWorkflowCompleteness(
+        chineseWithFrontmatter,
+        englishWithFrontmatter,
+      ),
+    ).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          category: "translation completeness",
+          message: expect.stringContaining("untranslated English prose"),
+        }),
+      ]),
+    );
+  });
+
   it("extracts balanced machine structure from the canonical workflow", () => {
     const structure = extractWorkflowStructure(englishWorkflow);
 

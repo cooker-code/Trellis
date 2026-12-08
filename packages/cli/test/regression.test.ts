@@ -5593,6 +5593,12 @@ print(json.dumps({
     expect(prompt).toContain(
       "=== .trellis/tasks/issue-106/prd.md (Requirements) ===",
     );
+    // The fixed test entry is an explicit hook fallback rather than an
+    // incidental consequence of a curated JSONL row. Older Tasks commonly do
+    // not have that row, so the injected role prompt must tell the child to
+    // load it itself.
+    expect(prompt).toContain(".trellis/spec/test/index.md");
+    expect(prompt).toContain("even if it was not curated in the manifest");
     expect(prompt).toContain(unicodePrompt);
     expect(parsed.hookSpecificOutput?.updatedInput?.prompt).toBe(prompt);
   });
@@ -11186,6 +11192,22 @@ describe("regression: sub-agent context injection fallback (0.5.3)", () => {
       expect(content).toContain(expectedJsonl);
     });
   }
+
+  it("claude direct-agent fallback loads the fixed test entry in both locales", () => {
+    for (const suffix of ["", ".zh"] as const) {
+      for (const agent of ["implement", "check"] as const) {
+        const content = fs.readFileSync(
+          path.join(
+            repoRootFb,
+            `packages/cli/src/templates/claude/agents/trellis-${agent}${suffix}.md`,
+          ),
+          "utf-8",
+        );
+        expect(content).toContain(".trellis/spec/test/index.md");
+        expect(content).toContain("discovery.md");
+      }
+    }
+  });
 
   for (const agent of ["implement", "check"] as const) {
     it(`kiro/${agent} JSON agent carries marker + fallback protocol in prompt`, () => {

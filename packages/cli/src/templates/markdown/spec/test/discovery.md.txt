@@ -1,0 +1,76 @@
+# Testing Workflow Discovery
+
+> A conditional method for adapting the test guide to a project's real tools and evidence.
+
+## When to use this guide
+
+Use discovery during onboarding, when the project test entry is absent, or when
+test tooling/rules have changed. It maintains durable project facts; it does
+not create a separate testing lifecycle and it does not choose every check for
+each Task. Daily Tasks use the adapted [index.md](./index.md) and only revisit
+discovery when evidence requires it.
+
+## Discovery method
+
+1. **Set the scope.** Read the project docs, Spec index, workspace and module
+   configuration. A monorepo can contain several stacks; a root language file
+   does not describe every package.
+2. **Find candidates.** Start with testing guides, then inspect package/build
+   configuration, test configuration, wrapper scripts, CI, and a small sample
+   of actual tests. Skip vendored and generated output. A dependency or test
+   filename is a clue, not proof.
+3. **Trace the entry point.** Follow docs, Make/Task/Just wrappers, and CI
+   commands into the called scripts. Record working directory, arguments,
+   environment, scope, and cleanup. A command named `test` does not reveal its
+   coverage by name alone.
+4. **Check test semantics.** Read representative assertions, dependencies, and
+   data boundaries. Determine whether a test is unit, integration, system, or
+   another purpose from what it exercises, not from a filename or directory.
+5. **Run only when necessary and safe.** A list/collect/help command can load
+   code, plugins, or downloads. Inspect side effects first. Do not install,
+   connect to credentials, or claim success because an unavailable environment
+   prevented execution.
+6. **Record facts and stop.** Write/link the authority for the real entry,
+   scope, conditions, and unverified items in index.md. Stop once that guide is
+   usable; do not default to a full regression or facility-building project.
+
+## Technology evidence matrix
+
+Native commands below are conditional candidates only. Prefer the project's
+wrapper, lockfile-selected environment, and CI parameters when evidence exists.
+
+| Stack | Evidence to inspect | Confirm entry and scope | Frequent false conclusion |
+| --- | --- | --- | --- |
+| Node / TypeScript | `package.json` scripts, package manager/lockfile, workspaces, test config, tests, CI | Trace scripts; distinguish run from watch; confirm package directory and supported focused arguments for Vitest, Jest, Node test, or project tool | `package.json` does not prove tests; `npm test` is not universal; typecheck is not a unit test |
+| Python | `pyproject.toml`, pytest/tox/nox/setup config, dependency files, Make scripts, tests, CI | Confirm interpreter/environment and actual pytest, unittest, or other runner; project wrappers such as uv, Poetry, tox take precedence | A `pyproject.toml` does not prove pytest; markers do not prove a CI stage; collection can import code |
+| Maven | `pom.xml`, parent/modules, `mvnw`, Surefire/Failsafe config, profiles, tests, CI | Inspect effective plugin bindings, skips, and profiles; use project wrapper; configured Failsafe integration tests normally need the project `verify` chain including cleanup | `mvn test` does not prove integration tests ran; Failsafe is not automatic; an incomplete lifecycle can skip verification/cleanup |
+| Gradle | `build.gradle(.kts)`, settings, `gradlew`, Test tasks/source sets/test suites, CI | Read the actual task graph, filters, dependencies, environment, and project-defined `test`, `check`, or custom task | `integrationTest` exists only if defined; `check` coverage depends on the task graph |
+| Go | `go.mod`/`go.work`, `*_test.go`, build constraints, test env/skip flags, wrappers, CI | Confirm package/module boundaries, tags, and project wrapper; inspect representative tests before deciding layer | A `*_test.go` or external test package does not prove unit/integration; `go test ./...` may not cover all modules/environment |
+| Rust | `Cargo.toml`, workspace members, features, aliases, `src`, `tests`, CI | Confirm cargo package/target/features and actual boundary; `src` often contains unit tests and `tests` integration tests, but inspect targets and dependencies | `cargo test` need not cover all features/platforms; `tests/` need not reach a real database; compile/no-run is not a pass |
+| .NET | solutions/projects, `Directory.Build.*`, `global.json`, runsettings, test SDK/framework dependencies, CI | Confirm target project, SDK/runner, filters, and project command such as `dotnet test` | A `*Tests` project name does not establish test layer; runner parameters vary by project |
+| CMake / CTest | `CMakeLists.txt`, presets, `enable_testing`/`add_test`, framework, build scripts, CI | Confirm registered tests, build directory/preset, labels/fixtures/environment; `ctest -N` may list an existing build only | CMake does not prove registered tests; `ctest -N` lists tests and does not run or pass them |
+| Custom / other | project docs, Makefile, Taskfile, justfile, CI, scripts | Trace from a real project entry into its tests and conditions; record uncertainty or ask only when it affects use | An unlisted language does not mean unsupported, and a guessed generic test command is not evidence |
+
+## CI evidence and recording
+
+Inspect repository CI configuration and included/called scripts for triggers,
+branch rules, working directories, commands, dependencies, and cleanup. A Git
+remote does not prove a hosted pipeline, and no checked-in CI file does not
+prove the server has none. Without server evidence, record “not found in this
+repository; hosted status not verified.” A CI file proves only configuration
+text, not remote execution or merge protection.
+
+Record project facts compactly: package/work directory, purpose, real command,
+configuration/script evidence, dependencies and scope, and status. Use plain
+statuses such as not established, discovered-not-run, failed (setup or
+assertion), skipped, and passed. This is not a new Task state or evidence
+platform. A filtered test run must say what it actually covered.
+
+## Missing tools and conflicts
+
+When no test facility exists, preserve the general method in index.md and state
+the gap and its impact; do not fabricate an entry point. When documentation,
+configuration, and CI disagree, trace the call path and correct stale facts
+when evidence permits. Escalate an unresolved product choice only if it affects
+current use. Do not turn unrelated coverage debt, directory restructuring, or
+CI redesign into automatic onboarding work.

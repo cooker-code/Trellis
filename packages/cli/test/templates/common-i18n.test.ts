@@ -116,6 +116,19 @@ describe("common localized templates", () => {
     expect(chinese.some(({ content }) => /[\u3400-\u9fff]/.test(content))).toBe(true);
   });
 
+  it("keeps test-planning guidance in both canonical brainstorm sources", () => {
+    const english = getSkillTemplates("en").find(
+      ({ name }) => name === "brainstorm",
+    );
+    const chinese = getSkillTemplates("zh").find(
+      ({ name }) => name === "brainstorm",
+    );
+    expect(english?.content).toContain("## Test planning boundary");
+    expect(english?.content).toContain(".trellis/spec/test/index.md");
+    expect(chinese?.content).toContain("## 测试规划边界");
+    expect(chinese?.content).toContain(".trellis/spec/test/index.md");
+  });
+
   it("localizes generated metadata and pull-based prose", () => {
     const english = getCommonDescriptions("en");
     const chinese = getCommonDescriptions("zh");

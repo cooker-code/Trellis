@@ -1,11 +1,17 @@
 ---
 name: trellis-finish-work
 description: "结束当前会话：确认质量门禁已通过，提醒用户提交，归档状态为 completed 的 Task，并将会话进度记录到开发者日志。适用于编码完成并准备结束会话时。"
+id: trellis-skill-finish-work
+type: skill
+title: Trellis 收尾
+status: active
 ---
 
 # 结束工作
 
 结束当前会话：归档当前 Task（以及用户希望一并清理的其他 completed 但未归档 Task），并记录 Session 日志。这里不执行代码提交——代码提交应在调用此命令前的 workflow Phase 3.4 完成。
+
+归档前确认普通 Trellis 文档已按 workflow 的三类合同检查。`task.json` 是任务执行状态来源；只有 `trellis-prd` 会由既有归档逻辑从 `draft` 更新为 `implemented`，`trellis-spec` 与 `trellis-doc` 不随 Task 完成自动生效或改状态。
 
 ## Step 1：检查当前状态
 
@@ -48,6 +54,8 @@ git status --porcelain
 - **确实无法判断**——只询问用户一次：“`<list>` 是我忘记提交的当前 Task 工作，还是另一个窗口的？（提交 / 忽略）”——然后按回答路由。
 
 ## Step 3：核对交付状态，再归档 Task
+
+调用 `delivery-status` 前复核必需验证：每项结果必须适用于交付版本，只有相关输入未变化时才可复用。必需检查失败、不可用、零用例或全跳过时仍是未满足验证项，必须说明原因、影响和清理结果；不能称全部通过或仅因代码完成自动归档。
 
 归档前运行：
 

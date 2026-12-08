@@ -1,6 +1,10 @@
 ---
 name: trellis-brainstorm
 description: "在实现前引导协作式需求发现。创建 Task 目录、初始化 PRD、逐个提出高价值问题、研究技术选择，并收敛最小可行范围。适用于需求不清晰、存在多种有效方案，或用户描述新功能或复杂任务时。"
+id: trellis-skill-brainstorm
+type: skill
+title: Trellis 需求探索
+status: active
 ---
 
 # Trellis 需求探索
@@ -41,6 +45,8 @@ TASK_DIR=$(python3 ./.trellis/scripts/task.py create "<short task title>" --desc
 
 `task.py create` 会创建默认 `prd.md`。在提出后续问题前，先用当前理解更新该文件。
 
+更新规划材料时使用 Trellis Markdown 合同：`prd.md` 为 `trellis-prd`；`design.md`、`implement.md` 与 `research/` 材料为 `trellis-doc`。普通文档保留或补齐稳定 `id`、对应 `type`、`title` 与真实 `status`；新建或推断内容使用 `draft`，修改已有文档时保留其真实生命周期。保留已有 YAML、正文和真实关系。技能与其他工具协议文件不套用此合同。
+
 ## 规划流程
 
 1. 将用户请求和初始已知事实记录到 `prd.md`。
@@ -48,6 +54,7 @@ TASK_DIR=$(python3 ./.trellis/scripts/task.py create "<short task title>" --desc
    - 代码、测试、测试夹具和配置
    - README 文件、文档、现有 Spec 和领域说明
    - 相关 Trellis Task、调研文件和 Session 历史（如存在）
+   - 存在时的 `.trellis/spec/test/index.md`；仅在项目接入、入口缺失或出现具体陈旧／冲突测试事实时使用 `discovery.md`
 3. 将发现分为：
    - 已确认事实
    - 仍需用户提供的产品意图
@@ -167,6 +174,10 @@ TASK_DIR=$(python3 ./.trellis/scripts/task.py create "<short task title>" --desc
 推导为 `lightweight` 的 Task 可以只有 `prd.md`。推导为 `complex` 的 Task 必须在 `task.py start` 前具备 `prd.md`、`design.md` 和 `implement.md`；`pending` Task 不能 `start`。
 
 `implement.md` 不能替代 `implement.jsonl`。在派发 Sub-agent 的 workflow 中，`implement.jsonl` 和 `check.jsonl` 必须各自在 `task.py start` 前包含至少一条真实的 Spec/调研记录；种子 `_example` 行不计入。内联 workflow 跳过此 JSONL 门禁，因为 Phase 2 通过 `trellis-before-dev` 加载上下文。
+
+## 测试规划边界
+
+项目测试规则是长期知识；普通 PRD 只写本次预期、必要边界和验证方式，复杂风险才在已有 `design.md`／`implement.md` 补充选测和环境。上下文整理时仅把真实且适用的 test index／链接材料加入 JSONL；创建 Task 时保持 manifest 为空。旧项目无入口时链接既有测试文档或记录缺口；不把无关测试设施、历史覆盖或 CI 改造当成完成条件。
 
 ## PRD 收敛整理
 

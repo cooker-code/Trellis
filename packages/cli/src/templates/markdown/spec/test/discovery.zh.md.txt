@@ -1,0 +1,42 @@
+# 测试流程识别
+
+> 将通用测试规则适配为项目真实工具与证据的条件化方法。
+
+## 何时使用
+
+项目接入、测试入口缺失，或测试工具/规则发生变化时使用识别。它维护长期项目事实，不创建独立测试生命周期，也不替每个 Task 决定全部检查。日常 Task 读取已适配的 [index.md](./index.md)；只有新证据出现时才重新识别。
+
+## 识别方法
+
+1. **确定范围。** 阅读项目文档、Spec 索引、工作区和模块配置。monorepo 可以同时包含多种技术栈，根目录语言文件不能代表全部包。
+2. **发现候选。** 先找测试说明，再检查包/构建配置、测试配置、包装脚本、CI 以及少量实际测试。跳过第三方和构建产物。依赖声明或测试文件名只是线索，不是证明。
+3. **追踪入口。** 从文档、Make/Task/Just 包装器和 CI 命令追到被调用脚本，记录工作目录、参数、环境、范围和清理。名为 `test` 的命令不能仅凭名字判断覆盖范围。
+4. **核对测试语义。** 阅读代表性断言、依赖和数据边界。按实际验证对象而非文件名/目录判断单元、集成、系统或其他目的。
+5. **仅在必要且安全时执行。** list/collect/help 也可能加载代码、插件或下载依赖，先检查副作用。环境不可用时，不安装、不连接凭证，也不能把未运行说成成功。
+6. **记录事实并停止。** 在 index.md 写入或链接真实入口、范围、条件和未验证项。入口已可用后停止，不默认全量回归或建设测试设施。
+
+## 技术栈证据矩阵
+
+下列原生命令只是条件候选；有证据时优先项目包装命令、锁定环境和 CI 参数。
+
+| 技术栈 | 查哪些证据 | 如何确认入口与范围 | 常见误判 |
+| --- | --- | --- | --- |
+| Node / TypeScript | `package.json` scripts、包管理器/锁文件、workspace、测试配置、测试、CI | 追踪 scripts，区分 run/watch，确认包目录及 Vitest、Jest、Node test 或项目工具支持的局部参数 | 有 `package.json` 不代表有测试；不能一律 `npm test`；typecheck 不是单元测试 |
+| Python | `pyproject.toml`、pytest/tox/nox/setup 配置、依赖文件、Make、测试、CI | 确认解释器/环境及实际 pytest、unittest 或其他 runner；uv、Poetry、tox 等项目包装器优先 | `pyproject.toml` 不证明 pytest；marker 不证明 CI 阶段；collect 可能导入代码 |
+| Maven | `pom.xml`、父/子模块、`mvnw`、Surefire/Failsafe、profile、测试、CI | 检查有效插件绑定、跳过项和 profile；使用项目 wrapper；已配置 Failsafe 的集成验证通常应走含清理的项目 `verify` 链 | `mvn test` 不证明跑了集成；Failsafe 不是自动存在；不完整生命周期可能跳过结果核对/清理 |
+| Gradle | `build.gradle(.kts)`、settings、`gradlew`、Test task/source set/test suite、CI | 阅读实际任务图、过滤器、依赖、环境和项目定义的 `test`、`check` 或自定义任务 | `integrationTest` 仅在已定义时存在；`check` 覆盖取决于任务图 |
+| Go | `go.mod`/`go.work`、`*_test.go`、构建约束、环境/skip、包装器、CI | 确认包/模块边界、tag 和项目包装入口；阅读代表性测试再判断层次 | `*_test.go` 或外部 test package 不证明单元/集成；`go test ./...` 未必覆盖全部模块/环境 |
+| Rust | `Cargo.toml`、workspace 成员、features、alias、`src`、`tests`、CI | 确认 cargo 包/target/features 和真实边界；`src` 常放单元、`tests` 常放集成，但仍要检查 target/依赖 | `cargo test` 未必覆盖全部 feature/平台；`tests/` 不等于真实数据库；compile/no-run 不等于通过 |
+| .NET | solution/project、`Directory.Build.*`、`global.json`、runsettings、测试 SDK/框架依赖、CI | 确认目标项目、SDK/runner、过滤器及如 `dotnet test` 的项目命令 | `*Tests` 项目名不能确定测试层；runner 参数因项目而异 |
+| CMake / CTest | `CMakeLists.txt`、preset、`enable_testing`/`add_test`、框架、构建脚本、CI | 确认注册用例、构建目录/preset、label/fixture/环境；已有构建时 `ctest -N` 只能列出 | 有 CMake 不代表注册测试；`ctest -N` 只列举，不执行也不通过 |
+| 自定义 / 其他 | 项目文档、Makefile、Taskfile、justfile、CI、脚本 | 从真实项目入口追到测试和条件；不确定时明确记录，只有影响使用才询问 | 未列语言不等于不支持；猜测通用 test 命令不是证据 |
+
+## CI 证据与记录
+
+检查仓库 CI 配置及其 include/调用脚本的触发器、分支规则、工作目录、命令、依赖和清理。Git remote 不证明有托管流水线；没有仓库 CI 文件也不能证明服务端不存在。缺少服务端证据时记录“仓库中未发现；托管状态未核实”。CI 文件只能证明配置文本，不能证明远端已执行或合并门禁已生效。
+
+简要记录项目事实：包/工作目录、用途、真实命令、配置/脚本证据、依赖与范围、结果状态。状态可写未建立、已发现未执行、失败（准备或断言）、跳过、已通过。这不是新 Task 状态或新证据平台；过滤执行必须说明实际覆盖范围。
+
+## 缺少设施与冲突
+
+没有测试设施时，保留 index.md 的通用方法，写清缺口与影响，不伪造入口。文档、配置和 CI 不一致时追踪调用路径；证据充分可修正陈旧事实。只有影响当前使用且无法从证据解决的产品取舍才上升处理。无关覆盖债务、目录重构或 CI 改造不能自动变成接入工作。

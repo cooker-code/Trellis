@@ -31,11 +31,17 @@ cat .trellis/spec/<package>/<layer>/index.md
 
 Read the specific guideline files referenced — the index is a pointer, not the goal.
 
+Also read `.trellis/spec/test/index.md` when it exists. It supplies the project-level test rules and known commands; it is not proof that a command was run. If the entry is missing, broken, truncated, or contradicted by a relevant test/config/CI change, use `discovery.md` and the project evidence only to resolve that concrete gap. A missing test entry falls back to the project's existing test documentation and must be reported rather than silently treated as coverage.
+
 ## Step 3: Run Project Checks
 
-Run the project's lint, type-check, and test commands. Fix any failures before proceeding.
+Select the smallest sufficient project checks from the task contract, changed behavior, and test rule: new/changed tests plus directly affected existing tests. When a current GitNexus index is available, use it to find candidate callers/tests; then inspect actual assertions and boundaries. Without a usable graph, use source references and the test framework's own selection mechanisms. Candidates alone do not prove coverage; consider dynamic registration, configuration, database, and cross-process contracts when the change reaches them.
+
+Run the selected lint, type-check, build, and test commands. Reuse a prior result only when its tested version and relevant inputs are unchanged; rerun affected checks after a relevant change. Report each command's tested version/range, result, and actual scope. A required check that cannot run, has zero tests, skips all applicable tests, lacks required environment, or fails must remain unverified/failed with its impact and cleanup outcome — never report all checks passed.
 
 ## Step 4: Review Against Checklist
+
+Alongside code quality, check ordinary Trellis Markdown created or changed in this task: stable unique `id`, role-appropriate use of the three types, clear `title`, truthful `status`, real relation targets, duplicate IDs, and parent cycles. `trellis-prd` is only for `prd.md`; `trellis-spec` is for durable specs and guides; `trellis-doc` is for designs, plans, research, reports, and work records. Fix and re-check determinate problems; report a blocker instead of inventing metadata. Skills and tool-protocol files keep their existing frontmatter.
 
 ### Code Quality
 
@@ -45,11 +51,12 @@ Run the project's lint, type-check, and test commands. Fix any failures before p
 - [ ] No debug logging left in?
 - [ ] No suppressed warnings or type-safety bypasses?
 
-### Test Coverage
+### Test Selection and Evidence
 
-- [ ] New function → unit test added?
-- [ ] Bug fix → regression test added?
-- [ ] Changed behavior → existing tests updated?
+- [ ] Is each changed behavior covered by a new, changed, or directly affected existing test where the project rules and risk require one?
+- [ ] Were candidate tests checked for assertions of the behavior/contract rather than selected only by path or name?
+- [ ] Are skipped, zero-test, unavailable-environment, and failed checks reported with scope and impact?
+- [ ] Did test fixtures, processes, databases, files, and other resources owned by this run get cleaned up after success, failure, timeout, or cancellation?
 
 ### Spec Sync
 

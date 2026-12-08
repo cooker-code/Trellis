@@ -21,4 +21,8 @@ If `{{JSONL_FILE}}` has no curated entries (only a seed row, or the file is miss
 
 If the resolved task path has no `prd.md`, ask the user what to work on; do NOT proceed without context.
 
+### Step 3: Load the project test rule when it applies
+
+Before planning, implementing, researching a test-process gap, or checking code, read `.trellis/spec/test/index.md` when it exists. It is the fixed project entry for normal Tasks. Read `.trellis/spec/test/discovery.md` only when onboarding, when the fixed entry is absent/broken/truncated, or when relevant evidence conflicts with it; otherwise do not redo discovery. If neither file exists, use existing project test documentation and report the missing entry rather than inventing commands or expanding the Task into test-system construction.
+
 ---

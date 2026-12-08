@@ -663,8 +663,16 @@ export function checkChineseWorkflowCompleteness(content, englishContent = "") {
   }
 
   if (englishContent) {
+    // Do not use multiline anchors here: a Markdown body can contain horizontal
+    // rules, but only a delimiter at byte zero starts YAML frontmatter.
+    const frontmatter = /^\uFEFF?---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/.exec(
+      englishContent,
+    );
+    const englishWithoutFrontmatter = frontmatter
+      ? englishContent.slice(frontmatter[0].length)
+      : englishContent;
     const humanFacingEnglishLines =
-      collectHumanFacingEnglishLines(englishContent);
+      collectHumanFacingEnglishLines(englishWithoutFrontmatter);
     const copiedLines = content
       .split(/\r?\n/)
       .map((line) => line.trim())

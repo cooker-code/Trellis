@@ -20,6 +20,7 @@ import {
 } from "../templates/markdown/index.js";
 
 import { writeFile, ensureDir } from "../utils/file-writer.js";
+import { withThinkRailMetadata } from "../utils/thinkrail-markdown.js";
 import { replacePythonCommandLiterals } from "./shared.js";
 import {
   sanitizePkgName,
@@ -188,6 +189,12 @@ export async function createWorkflowStructure(
     // Single-repo mode: create global spec (skip if using remote template)
     await createSpecTemplates(cwd, projectType, language);
   }
+
+  // Test guidance is a shared project contract, rather than a frontend or
+  // backend concern. It must therefore exist for every init path, including
+  // remote spec templates and monorepos. Unlike generated starter specs, do
+  // not let an explicit --force replace a team's established test contract.
+  await writeTestDocs(path.join(cwd, PATHS.SPEC), language);
 }
 
 /**
@@ -200,9 +207,21 @@ async function writeDocs(
 ): Promise<void> {
   ensureDir(targetDir);
   for (const doc of docs) {
+    const content = getSpecTemplateContent(doc.source, language);
+    const specPath = path
+      .resolve(targetDir, doc.name)
+      .split(path.sep)
+      .join("/");
+    const relative = specPath.slice(
+      specPath.lastIndexOf("/.trellis/spec/") + "/.trellis/spec/".length,
+    );
     await writeFile(
       path.join(targetDir, doc.name),
-      getSpecTemplateContent(doc.source, language),
+      withThinkRailMetadata(content, {
+        id: `trellis-spec-${relative.replace(/\.md$/, "").replace(/\//g, ".")}`,
+        type: "trellis-spec",
+        title: /^#\s+(.+)$/m.exec(content)?.[1] ?? doc.name,
+      }),
     );
   }
 }
@@ -284,6 +303,40 @@ async function writeSpecForType(
   }
   if (projectType !== "backend") {
     await writeFrontendDocs(specBase, language);
+  }
+}
+
+/**
+ * Write the project-wide testing entry point and discovery guide.
+ *
+ * These files deliberately use create-only semantics. Test procedures are
+ * expected to evolve with the project, so an existing document is always
+ * user-owned and must never be replaced by a later `trellis init --force`.
+ */
+async function writeTestDocs(
+  specBase: string,
+  language: string,
+): Promise<void> {
+  const targetDir = path.join(specBase, "test");
+  const docs: DocDefinition[] = [
+    { name: "index.md", source: "spec/test/index.md.txt" },
+    { name: "discovery.md", source: "spec/test/discovery.md.txt" },
+  ];
+
+  ensureDir(targetDir);
+  for (const doc of docs) {
+    const targetPath = path.join(targetDir, doc.name);
+    if (fs.existsSync(targetPath)) continue;
+
+    const content = getSpecTemplateContent(doc.source, language);
+    await writeFile(
+      targetPath,
+      withThinkRailMetadata(content, {
+        id: `trellis-spec-test.${doc.name.replace(/\.md$/, "")}`,
+        type: "trellis-spec",
+        title: /^#\s+(.+)$/m.exec(content)?.[1] ?? doc.name,
+      }),
+    );
   }
 }
 

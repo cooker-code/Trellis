@@ -1,3 +1,9 @@
+---
+id: trellis-workflow-en
+type: trellis-spec
+title: Trellis Development Workflow
+status: draft
+---
 # Development Workflow
 
 ---
@@ -166,6 +172,18 @@ Phase 3: Finish  → verify, update spec, commit, and wrap up
 - `implement.jsonl` / `check.jsonl` — spec and research manifests for sub-agent context. They do not replace `implement.md`.
 - Lightweight tasks may be PRD-only. Complex tasks must have `prd.md`, `design.md`, and `implement.md` before `task.py start`.
 
+### Test workflow
+
+The fixed project test-rule entry, .trellis/spec/test/index.md, is read during normal Tasks. During project onboarding, when that entry is missing/broken, or when relevant evidence conflicts with it, use .trellis/spec/test/discovery.md to establish facts; normal Tasks read the adapted entry instead of repeating discovery. A legacy project without either file falls back to existing test documentation and reports the gap. Discovery maintains project knowledge, not a separate Task lifecycle: it does not invent commands, require test-system construction, or redesign CI without authorization.
+
+Planning records only the change's expected behavior, necessary boundaries, and verification; complex risk adds selected checks/environment to existing `design.md` / `implement.md`. During context curation, list a real test index and applicable linked material in JSONL, never fake paths or seed it at task creation. Implementation selects new/changed and directly affected existing tests from behavior, diffs, callers/interfaces, and actual assertions. GitNexus is a candidate source when current; source/framework inspection is the fallback. Checks record the tested version/scope, reuse only still-applicable results, and report failure, unavailable environment, zero/all-skipped tests, and cleanup as unverified—not passed. Existing project CI gates are reused; this workflow does not force TDD, full suites, reports, branch policy, or remote CI changes.
+
+### Trellis Markdown metadata
+
+New or changed ordinary Trellis Markdown must preserve or supply YAML frontmatter with a stable unique `id`, role-appropriate `type`, clear `title`, and truthful `status`. Use only three types: `trellis-prd` for `prd.md`, `trellis-spec` for durable specifications and guides, and `trellis-doc` for designs, plans, research, reports, and work records. Use filenames and titles, not more types, to distinguish those responsibilities.
+
+Preserve existing identity, unknown YAML, comments, and body text; relations must target real IDs. Skills, platform agents, and other tool-protocol files retain their own protocol and are not forcibly rewritten. Do not batch-migrate unrelated historical documents.
+
 ### Parent / Child Task Trees
 
 Use a parent task when one user request contains several independently verifiable deliverables. The parent task owns the source requirement set, the task map, cross-child acceptance criteria, and final integration review; it normally should not be the implementation target unless it also has direct work.
@@ -205,6 +223,7 @@ Load `trellis-brainstorm`; stay in planning.
 Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
 Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
 Sub-agent mode: curate `implement.jsonl` and `check.jsonl` as spec/research manifests before start.
+When creating or changing planning Markdown, follow the `trellis-prd` / `trellis-spec` / `trellis-doc` metadata contract and preserve existing frontmatter.
 [/workflow-state:planning]
 
 <!-- Per-turn breadcrumb: shown throughout Phase 1 when codex.dispatch_mode=inline.
@@ -218,6 +237,7 @@ Load `trellis-brainstorm`; stay in planning.
 Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
 Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
 Inline mode: skip jsonl curation; Phase 2 reads artifacts/specs via `trellis-before-dev`.
+When creating or changing planning Markdown, follow the `trellis-prd` / `trellis-spec` / `trellis-doc` metadata contract and preserve existing frontmatter.
 [/workflow-state:planning-inline]
 
 ### Phase 2: Execute
@@ -239,6 +259,7 @@ On DeepSeek Harness, role instructions ship as collision-free `trellis-agent-imp
 Flow: `trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
 Main-session default: dispatch implement/check sub-agents. Sub-agent self-exemption: if already running as `trellis-implement`, do NOT spawn another `trellis-implement` or `trellis-check`; if already running as `trellis-check`, do NOT spawn another `trellis-check` or `trellis-implement`. Dispatch is main session only.
 Dispatch prompt starts with `Active task: <task path from task.py current>`. Read context: jsonl entries -> `prd.md` -> `design.md if present` -> `implement.md if present`.
+Ordinary Markdown produced during implementation, checking, or wrap-up follows the three-type metadata contract; fix and re-check missing or incorrect metadata.
 [/workflow-state:in_progress]
 
 <!-- Per-turn breadcrumb: shown while status='in_progress' when
@@ -250,6 +271,7 @@ Dispatch prompt starts with `Active task: <task path from task.py current>`. Rea
 Flow: `trellis-before-dev` -> edit -> `trellis-check` -> validation -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`.
 Do not dispatch implement/check sub-agents in inline mode.
 Read context: `prd.md` -> `design.md if present` -> `implement.md if present`, plus relevant spec/research loaded by skills.
+Ordinary Markdown produced during implementation, checking, or wrap-up follows the three-type metadata contract; fix and re-check missing or incorrect metadata.
 [/workflow-state:in_progress-inline]
 
 ### Phase 3: Finish
@@ -361,6 +383,8 @@ When considering a parent/child split:
 
 Return to this step whenever requirements change and revise the relevant artifact.
 
+Create or update `prd.md` as `trellis-prd`; complex-task `design.md`, `implement.md`, and `research/` materials are `trellis-doc`. Supply `id`, `type`, `title`, and a truthful `status`: new or inferred content starts `draft`, while an existing document keeps its actual lifecycle. Preserve existing frontmatter, body text, and real relations. Do not apply this contract to skills or tool-protocol files.
+
 #### 1.2 Research `[optional · repeatable]`
 
 Research can happen at any time during requirement exploration. It isn't limited to local code — you can use any available tool (MCP servers, skills, web search, etc.) to look up external information, including third-party library docs, industry practices, API references, etc.
@@ -381,6 +405,8 @@ Spawn the research sub-agent:
 Do the research in the main session directly and write findings into `{TASK_DIR}/research/`. `codex-inline` is the explicit mode that keeps work in the main session.
 
 [/codex-inline, Kilo, Antigravity, Devin]
+
+Ordinary Trellis documents created or changed during implementation follow the three-type metadata contract: durable specs and guides use `trellis-spec`; designs, plans, research, reports, and work records use `trellis-doc`. Do not introduce finer-grained types where filename and title express the distinction; preserve existing fields and body text.
 
 **Research artifact conventions**:
 - One file per research topic (e.g. `research/auth-library-comparison.md`)
@@ -404,6 +430,7 @@ Curate `implement.jsonl` and `check.jsonl` so the Phase 2 sub-agents get the rig
 **What to put in**:
 - **Spec files** — `.trellis/spec/<package>/<layer>/index.md` and any specific guideline files (`error-handling.md`, `conventions.md`, etc.) relevant to this task
 - **Research files** — `{TASK_DIR}/research/*.md` that the sub-agent will need to consult
+- **Test rule when real and applicable** — the fixed project entry and only relevant linked test material
 
 **What NOT to put in**:
 - Code files (`src/**`, `packages/**/*.ts`, etc.) — those are read by the sub-agent during implementation, not pre-registered here
@@ -555,6 +582,7 @@ The check agent's job:
 - Review code changes against `prd.md`, `design.md` if present, and `implement.md` if present
 - Auto-fix issues it finds
 - Run lint and typecheck to verify
+- Select and run the task's sufficient project checks from the test rule; verify actual assertions, version/scope, skipped/zero-test cases, and cleanup
 - A required check that cannot run, is skipped, or exits non-zero is blocked/failed, never passed. Do not weaken or rewrite acceptance criteria to advance the workflow.
 
 [/Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
@@ -565,12 +593,15 @@ Load the `trellis-check` skill and verify the code per its guidance:
 - Spec compliance
 - lint / type-check / tests
 - Cross-layer consistency (when changes span layers)
+- selected new/changed and directly affected existing tests; report unavailable/zero/all-skipped required checks as unverified
 
 If issues are found → fix → re-check, until green.
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
 **Final pass (before Phase 3.4 commit)**: the last 2.2 of a task must run full-scope, not just on the latest implement chunk. List all affected packages with `python3 ./.trellis/scripts/get_context.py --mode packages`, then load each package's spec index Quality Check section. This catches cross-layer / multi-package issues a mid-iteration local 2.2 cannot.
+
+Also check ordinary Markdown created or changed in this task: the four required fields, role-appropriate use of the three types, duplicate IDs, relation targets, and parent cycles. Fix and re-check determinate problems. If a real identity, relation, or status cannot be determined, report the blocker rather than inventing content to pass. Structural checks neither prove code/body semantic alignment nor user approval.
 
 #### 2.3 Rollback `[on demand]`
 
@@ -601,6 +632,8 @@ Load the `trellis-update-spec` skill and review whether this task produced new k
 - New technical decisions
 
 Update the docs under `.trellis/spec/` accordingly. Even if the conclusion is "nothing to update", walk through the judgment.
+
+New or changed durable specifications and guides use `trellis-spec` with their actual lifecycle; completing a task does not make them `active`. `task.json` remains the execution-state authority. A `trellis-prd` starts `draft` and only the existing archive logic changes it to `implemented`; a `trellis-doc` does not change state automatically when the task completes.
 
 #### 3.4 Commit changes `[required · once]`
 

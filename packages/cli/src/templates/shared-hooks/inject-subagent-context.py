@@ -671,9 +671,15 @@ All the information you need has been prepared for you:
 ## Workflow
 
 1. **Understand specs** - All dev specs are injected above, understand them
-    2. **Understand task artifacts** - Read requirements, technical design if present, and execution plan if present
-    3. **Implement feature** - Implement following specs and task artifacts
-4. **Self-check** - Ensure code quality against check specs
+2. **Read the fixed test rule** - Read `.trellis/spec/test/index.md` when it
+   exists even if it was not curated in the manifest. It selects verification;
+   it does not prove a check ran. Read `discovery.md` only for onboarding, a
+   missing/broken/truncated entry, or conflicting relevant evidence. A legacy
+   project without either entry uses existing test documentation and reports
+   the gap rather than inventing commands.
+3. **Understand task artifacts** - Read requirements, technical design if present, and execution plan if present
+4. **Implement feature** - Implement following specs and task artifacts
+5. **Self-check** - Ensure code quality against check specs
 
 ## Important Constraints
 
@@ -707,8 +713,14 @@ All check specs and dev specs you need:
 
 1. **Get changes** - Run `git diff --name-only` and `git diff` to get code changes
 2. **Check against specs** - Check item by item against specs above
-3. **Self-fix** - Fix issues directly, don't just report
-4. **Run verification** - Run project's lint and typecheck commands
+3. **Read the fixed test rule** - Read `.trellis/spec/test/index.md` when it
+   exists even if it was not curated in the manifest. It supplies project test
+   rules, not proof that a check ran. Read `discovery.md` only for onboarding,
+   a missing/broken/truncated entry, or conflicting relevant evidence. A legacy
+   project without either entry uses existing test documentation and reports
+   the gap.
+4. **Self-fix** - Fix issues directly, don't just report
+5. **Run verification** - Run project's lint and typecheck commands
 
 ## Important Constraints
 

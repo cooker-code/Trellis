@@ -1,3 +1,9 @@
+---
+id: trellis-spec-writing-en
+type: guide
+title: Spec Writing
+status: draft
+---
 # Spec Writing
 
 Trellis specs are coding guidance for future agents. They should explain how to work in this repository, not how a generic project might be organized.
@@ -68,3 +74,7 @@ grep -R "To be filled\\|TODO: fill\\|placeholder" .trellis/spec
 ```
 
 Also check links, index files, and whether any spec still describes a template rather than this repository.
+
+## ThinkRail Metadata
+
+New .trellis/spec/ Markdown files use stable YAML id, type: trellis-spec, a clear title and status: draft. Preserve existing identities, routing paths, comments, unknown fields and body. Use existing spec IDs for relationships; never duplicate the PRD or mark a coding spec implemented because a task completed.

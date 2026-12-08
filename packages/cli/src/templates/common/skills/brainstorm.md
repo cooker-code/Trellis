@@ -36,6 +36,8 @@ Use a concise title from the user's request. Both the title and `--description` 
 
 `task.py create` creates the default `prd.md`. Update that file with the current understanding before asking follow-up questions.
 
+Use the Trellis Markdown contract when updating planning materials: `prd.md` is `trellis-prd`; `design.md`, `implement.md`, and `research/` materials are `trellis-doc`. Ordinary documents preserve or supply stable `id`, appropriate `type`, `title`, and truthful `status`: new or inferred content starts `draft`, while an existing document keeps its actual lifecycle. Preserve existing YAML, body text, and real relations. Skills and other tool-protocol files do not use this contract.
+
 ## Planning Flow
 
 1. Capture the user's request and initial known facts in `prd.md`.
@@ -162,6 +164,12 @@ Use optional background, scope, or Mermaid material only when it improves unders
 Tasks derived as `lightweight` may have only `prd.md`. Tasks derived as `complex` must have `prd.md`, `design.md`, and `implement.md` before `task.py start`; `pending` tasks cannot `start`.
 
 `implement.md` is not a replacement for `implement.jsonl`. On sub-agent-dispatch workflows, `implement.jsonl` and `check.jsonl` must each contain at least one real spec/research entry before `task.py start`; an empty manifest, or one holding only a legacy `_example` placeholder row, does not count. Inline workflows skip this JSONL gate because Phase 2 loads context through `trellis-before-dev`.
+
+## Test planning boundary
+
+Read .trellis/spec/test/index.md and its applicable project references during planning. Use .trellis/spec/test/discovery.md only for onboarding, a missing/broken entry, or relevant stale/conflicting facts. Legacy projects without either file use existing testing documentation and report the gap; do not invent commands or make unrelated testing infrastructure, historical coverage, or CI redesign a completion condition.
+
+Project test rules are durable knowledge. An ordinary PRD records this change's expected behavior, necessary boundary, and verification; complex risk adds selected checks and environment to existing design/implementation material. During context curation, add only real, applicable test index and linked spec/research paths to implement.jsonl and check.jsonl. Task creation retains empty manifests. Do not create a separate test plan, mandatory matrix, or per-cycle TDD report.
 
 ## PRD Convergence Pass
 

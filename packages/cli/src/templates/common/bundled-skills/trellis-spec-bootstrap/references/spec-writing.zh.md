@@ -1,3 +1,9 @@
+---
+id: trellis-spec-writing-zh
+type: guide
+title: 规范写作
+status: draft
+---
 # 规范写作
 
 Trellis specs 是未来 agents 的编码指南。他们应该解释如何在这个存储库中工作，而不是如何组织通用项目。
@@ -68,3 +74,7 @@ grep -R "To be filled\\|TODO: fill\\|placeholder" .trellis/spec
 ```
 
 还要检查链接、索引文件以及是否有 spec 仍然描述模板而不是此存储库。
+
+## ThinkRail 元数据
+
+新建 .trellis/spec/ Markdown 文件时，填写稳定 id、type: trellis-spec、明确 title 和 status: draft。保留已有身份、paths 路由、注释、未知字段与正文；关系只指向已有规范 id。不要复制 PRD，也不要因任务完成把编码规范改成 implemented。

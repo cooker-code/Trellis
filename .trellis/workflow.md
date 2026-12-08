@@ -1,3 +1,9 @@
+---
+id: trellis-workflow
+type: trellis-spec
+title: Trellis 开发工作流
+status: draft
+---
 # 开发工作流
 
 ---
@@ -162,6 +168,18 @@ Phase 3: 收尾 → 验证、更新 Spec、commit 并完成收尾
 - `implement.jsonl` / `check.jsonl` — sub-agent Context 使用的 Spec 和研究清单。它们不能替代 `implement.md`。
 - 轻量 Task 可以只有 PRD。复杂 Task 在运行 `task.py start` 前必须具备 `prd.md`、`design.md` 和 `implement.md`。
 
+### 测试流程
+
+`.trellis/spec/test/index.md` 是固定的项目测试规则入口，不依赖 packages 输出把 test 当业务包。仅在项目接入、入口缺失／损坏，或相关证据冲突时，才用 `.trellis/spec/test/discovery.md` 建立项目事实；普通 Task 读取已经适配的 index，不重复发现。旧项目两者皆无时，回退到既有测试文档并报告缺口。发现维护项目知识，不形成独立 Task 生命周期：不得虚构命令、强制建设测试体系，或未经授权改造 CI。
+
+规划只记录本次变更的预期行为、必要边界和验证方式；复杂风险才在已有 `design.md`／`implement.md` 补充选测／环境。JSONL 只列真实 test index 和适用链接材料，不在创建 Task 时写入。实施从行为、差异、调用方／接口和实际断言选择新增／修改及直接受影响的既有测试；GitNexus 仅在索引足够新时提供候选，无图谱时回退源码／框架检查。检查记录被测版本／范围，只复用仍适用的结果；失败、环境不可用、零用例／全跳过和清理必须报告为未验证，不能当作通过。沿用项目既有 CI 门禁，不强制 TDD、全量、报告、分支策略或远端 CI 改动。
+
+### Trellis Markdown 元数据
+
+本次新建或修改的普通 Trellis Markdown 必须保留或补齐 YAML frontmatter：稳定唯一的 `id`、职责对应的 `type`、明确的 `title` 和真实的 `status`。只使用三种类型：`trellis-prd` 用于 `prd.md`，`trellis-spec` 用于长期规范与指南，`trellis-doc` 用于设计、执行计划、调研、报告和工作记录。文件名与标题区分具体职责，不再为这些材料新增细分 type。
+
+保留已有身份、未知 YAML、注释和正文；关系仅使用真实的 ID。技能、平台 Agent 与其他工具协议文件保留其原有协议，不因本规则强制改写。不要批量迁移未涉及的历史文档。
+
 ### 父/子 Task 树
 
 当一个用户请求包含多个可独立验证的交付物时，使用 parent Task。parent Task 负责原始需求集合、Task 映射、跨 child 验收标准和最终集成审核；除非它本身也有直接工作，否则通常不应作为实施目标。
@@ -201,6 +219,7 @@ child Task 用于可独立规划、实施、检查和归档的交付物。parent
 轻量 Task：`prd.md` 可以足够。复杂 Task：完成 `prd.md`、`design.md` 和 `implement.md`；在运行 `task.py start` 前请求审核。
 多交付物范围：考虑使用一个 parent Task 加多个可独立验证的 child Task；依赖关系必须写在 child 产物中，不能由树中的位置暗示。
 sub-agent 模式：开始前把 `implement.jsonl` 和 `check.jsonl` 整理为 Spec/research manifest。
+新建或修改规划 Markdown 时遵守 `trellis-prd` / `trellis-spec` / `trellis-doc` 元数据合同，并保留已有 frontmatter。
 [/workflow-state:planning]
 
 <!-- 每轮面包屑：codex.dispatch_mode=inline 时，在整个 Phase 1 期间显示。
@@ -213,6 +232,7 @@ sub-agent 模式：开始前把 `implement.jsonl` 和 `check.jsonl` 整理为 Sp
 轻量 Task：`prd.md` 可以足够。复杂 Task：完成 `prd.md`、`design.md` 和 `implement.md`；在运行 `task.py start` 前请求审核。
 多交付物范围：考虑使用一个 parent Task 加多个可独立验证的 child Task；依赖关系必须写在 child 产物中，不能由树中的位置暗示。
 inline 模式：跳过 jsonl 整理；Phase 2 通过 `trellis-before-dev` 读取产物/Spec。
+新建或修改规划 Markdown 时遵守 `trellis-prd` / `trellis-spec` / `trellis-doc` 元数据合同，并保留已有 frontmatter。
 [/workflow-state:planning-inline]
 
 ### Phase 2：执行
@@ -234,6 +254,7 @@ sub-agent 派发协议适用于所有平台和所有 sub-agent，包括使用原
 流程：`trellis-implement` -> `trellis-check` -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`。
 主 session 默认行为：派发 implement/check sub-agent。sub-agent 自我豁免：如果已经作为 `trellis-implement` 运行，不要再启动 `trellis-implement` 或 `trellis-check`；如果已经作为 `trellis-check` 运行，不要再启动 `trellis-check` 或 `trellis-implement`。只有主 session 才负责派发。
 派发提示以 `Active task: <task path from task.py current>` 开头。读取 Context 的顺序：jsonl 条目 -> `prd.md` -> `design.md if present` -> `implement.md if present`。
+实施、检查与收尾产生的普通 Markdown 遵守三类元数据合同；检查发现缺失或错误时修复并重查。
 [/workflow-state:in_progress]
 
 <!-- 每轮面包屑：codex.dispatch_mode=inline 且 status='in_progress' 时显示。
@@ -244,6 +265,7 @@ sub-agent 派发协议适用于所有平台和所有 sub-agent，包括使用原
 流程：`trellis-before-dev` -> 编辑 -> `trellis-check` -> 验证 -> `trellis-update-spec` -> commit (Phase 3.4) -> `/trellis:finish-work`。
 inline 模式下不要派发 implement/check sub-agent。
 读取 Context：`prd.md` -> `design.md if present` -> `implement.md if present`，再加上 skill 加载的相关 Spec/research。
+实施、检查与收尾产生的普通 Markdown 遵守三类元数据合同；检查发现缺失或错误时修复并重查。
 [/workflow-state:in_progress-inline]
 
 ### Phase 3：收尾
@@ -353,6 +375,8 @@ brainstorm skill 会指导你：
 - start 负责下一个交付物的 child Task。除非 parent 本身有直接实施工作，否则不要 start parent。
 
 每当需求发生变化，就返回此 Step 并修改相关产物。
+
+创建或更新 `prd.md` 时使用 `trellis-prd`；复杂 Task 的 `design.md`、`implement.md` 与 `research/` 材料使用 `trellis-doc`。补齐 `id`、`type`、`title` 与真实 `status`；新建或推断内容使用 `draft`，修改已有文档时保留其真实生命周期。保留已有 frontmatter、正文和真实关系；不要把技能或工具协议文件套入此合同。
 
 #### 1.2 研究 `[optional · repeatable]`
 
@@ -532,6 +556,8 @@ python3 ./.trellis/scripts/task.py start <task-dir>
 
 [/codex-inline, Kilo, Antigravity, Devin]
 
+实施中新增或修改的普通 Trellis 文档遵循三类元数据合同：长期规范和指南使用 `trellis-spec`，其他设计、计划、调研、报告与工作记录使用 `trellis-doc`。不要用新的细分 type 代替文件名和标题；保留已有字段和正文。
+
 #### 2.2 质量检查 `[required · repeatable]`
 
 [Claude Code, Cursor, OpenCode, codex-sub-agent, Kiro, Gemini, Qoder, CodeBuddy, Copilot, Droid, Pi, Oh My Pi, ZCode, Snow, Reasonix, Trae, Grok, Kimi Code, DeepSeek Harness]
@@ -565,6 +591,8 @@ python3 ./.trellis/scripts/task.py start <task-dir>
 
 **最终检查（Phase 3.4 提交前）**：一个 Task 的最后一次 2.2 必须覆盖全部范围，而不只是最新的实现片段。使用 `python3 ./.trellis/scripts/get_context.py --mode packages` 列出所有受影响的 Package，再加载每个 Package 的 Spec 索引中 Quality Check 部分。这可以发现中途局部 2.2 遗漏的跨 Layer / 多 Package 问题。
 
+同时检查本次新建或修改的普通 Markdown：四个必填字段、三种类型是否与职责相符、ID 是否重复、关系目标是否存在以及 parent 是否形成循环。发现可确定的问题直接修复并重查；无法确定真实身份、关系或状态时，报告阻塞，不能编造内容以通过检查。结构检查不证明正文与代码一致，也不代表用户审批。
+
 #### 2.3 回滚 `[on demand]`
 
 - `check` 发现 PRD 缺陷 → 返回 Phase 1，修复 `prd.md`，然后重新执行 2.1
@@ -594,6 +622,8 @@ python3 ./.trellis/scripts/task.py start <task-dir>
 - 新的技术决策
 
 相应更新 `.trellis/spec/` 下的文档。即使结论是“没有需要更新的内容”，也要完成这一判断过程。
+
+新增或修改长期规范与指南时使用 `trellis-spec` 与真实生命周期；Task 完成不会自动使其成为 `active`。`task.json` 仍是执行状态来源。`trellis-prd` 初始为 `draft`，仅由现有归档逻辑转换为 `implemented`；`trellis-doc` 不因 Task 完成自动转换状态。
 
 #### 3.4 提交改动 `[required · once]`
 

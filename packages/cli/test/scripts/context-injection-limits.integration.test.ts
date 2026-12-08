@@ -408,6 +408,34 @@ print("all-valid")
         expect(out).not.toContain("[Trellis: not inlined");
       });
 
+      it("loads a curated fixed test-rule entry through the real implement hook", () => {
+        const taskDir = makeTask(tmp, "task-test-rule-context");
+        const testRule = path.join(tmp, ".trellis", "spec", "test", "index.md");
+        fs.mkdirSync(path.dirname(testRule), { recursive: true });
+        fs.writeFileSync(
+          testRule,
+          "# Project test rule\n\nUse the project runner for affected tests.\n",
+          "utf-8",
+        );
+        fs.writeFileSync(
+          path.join(taskDir, "implement.jsonl"),
+          JSON.stringify({
+            file: ".trellis/spec/test/index.md",
+            reason: "fixed project test-rule entry",
+          }) + "\n",
+          "utf-8",
+        );
+        fs.writeFileSync(path.join(taskDir, "prd.md"), "prd body\n", "utf-8");
+        const relTask = path.relative(tmp, taskDir).split(path.sep).join("/");
+        const out = runHookProbe(
+          tmp,
+          `print(mod.get_implement_context(REPO_ROOT, ${JSON.stringify(relTask)}))`,
+        );
+        expect(out).toContain("=== .trellis/spec/test/index.md ===");
+        expect(out).toContain("Use the project runner for affected tests.");
+        expect(out).toContain(`=== ${relTask}/prd.md (Requirements) ===`);
+      });
+
       it("keeps binary jsonl references as notices even when limits are unlimited", () => {
         const taskDir = makeTask(tmp, "task-binary-reference");
         const binary = Buffer.from([

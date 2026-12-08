@@ -25,6 +25,7 @@ Trellis Context Loading Protocol:
 
 Rules:
 - Read before write. Follow `.trellis/spec/` guidance relevant to the task.
+- Read `.trellis/spec/test/index.md` when it exists, even if package discovery does not list it. It is the fixed project test-rule entry; use it to select sufficient checks. Read `discovery.md` only for onboarding, a missing/broken/truncated entry, or conflicting relevant evidence. A legacy project without either file uses existing test documentation and reports the gap.
 - Keep changes focused on the requested scope.
 - When touching platform registries or template lists, search first so you do not miss mirrored update paths.
 - If you modify `.trellis/scripts/`, keep `packages/cli/src/templates/trellis/scripts/` in sync.

@@ -1,0 +1,161 @@
+# Test Workflow
+
+> Project-wide rules for choosing, writing, running, and reporting tests.
+
+## Purpose and project facts
+
+This document is the stable entry point for this project's testing rules. Keep
+project-specific facts here or link to the existing authoritative document:
+test locations, package working directories, supported commands, required
+environment, fixtures, cleanup, CI triggers, and known gaps. Do not invent a
+command, branch policy, remote CI result, or coverage claim. A command found in
+configuration is **discovered**; it is not **executed** or **passing** until its
+actual result is recorded.
+
+If a project already has a testing guide, keep that guide in its original
+location and link to its relevant sections here. Use [discovery.md](./discovery.md)
+when those facts are absent, stale, or conflicting; ordinary Tasks read this
+adapted guide rather than rediscovering every technology stack.
+
+## Test scope and purpose
+
+- **Static checks** inspect source, types, formatting, dependencies, or build
+  inputs without running the behavior under test. **Dynamic checks** run code
+  and observe a result.
+- **Unit tests** exercise an independent behavior. **Integration tests** verify
+  a real handoff between modules, APIs, storage, or services. **System tests**
+  observe the assembled application. **End-to-end (E2E) tests** observe a
+  result from an external entry point and can overlap with system tests.
+- **Feature**, **regression**, and **smoke** describe the purpose or selected
+  collection, not mutually exclusive test layers. Reuse one useful test across
+  those collections; do not run it twice merely because it has two labels.
+
+Choose the smallest sufficient evidence for the change. Documentation and
+display changes usually need content, link, or rendering checks; deterministic
+rules usually need unit tests; interface or storage handoffs need integration
+tests; assembled paths, permissions, concurrency, migrations, or deployments
+need the real boundary only when the current change and acceptance criteria
+support that need.
+
+## Unit tests and TDD
+
+1. Start from one observable behavior. Select normal inputs, required boundary
+   cases, and failure conditions from the requirement; do not require a new
+   file merely because a new function exists.
+2. Assert a return value, public state change, or necessary side effect. Do not
+   recreate the implementation inside the expectation or use a vague truthy
+   assertion when an exact result is available.
+3. Isolate dependencies outside the behavior under test (network, clock,
+   randomness, external services), while running the actual core rule. A mock
+   controls a boundary; it does not prove that the mocked boundary works.
+4. For deterministic behavior or a reproducible defect, use TDD when useful:
+   first write a test that fails for the intended reason, make the smallest
+   implementation pass, then refactor if needed. Existing reproductions may be
+   reused. Exploratory copy or visual work does not require TDD.
+5. A defect fix needs a regression test when one can expose the original
+   failure. Setup failure is not a business assertion failure; deleting an
+   assertion or changing an expectation solely to pass is not a fix.
+
+Run the changed behavior and its directly affected existing tests. Do not run a
+full repository regression or keep a Red/Green diary for every small edit
+without evidence that it is needed.
+
+Example: if a time-formatting rule must display one o'clock in the afternoon as
+`13:00`, assert that observable value and the requirement's relevant boundaries
+(such as midnight or missing input). That does not require starting an unrelated
+order database.
+
+## Integration tests and resource ownership
+
+1. Name the real handoff and expected observable result: for example, an API
+   request reaches a service, a service writes storage, or modules exchange a
+   data contract.
+2. Let that handoff actually occur. Unrelated external services may be replaced
+   at their boundary, but an API-to-storage path that is entirely mocked is not
+   a verified integration path.
+3. Check contracts, authorization, transactions, retries, idempotency, or
+   concurrency only where the current requirement makes them relevant. Do not
+   repeat every combination already proven at a lower layer.
+4. Use isolated data and environment. Verify database-specific behavior against
+   the same database type when that behavior matters. If the required system is
+   unavailable, report that verification as not run rather than substituting a
+   mock or a different database as equivalent evidence.
+5. Define setup, execution, and cleanup. On success, assertion failure,
+   timeout, or cancellation, release only resources created by this test and
+   preserve user-owned data and services. Record cleanup failure separately
+   from an assertion result.
+
+Example: for a duplicate order submission, let the request and storage handoff
+actually occur, then assert that the repeated identical request returns the
+same order and persistent storage contains one row. Add a changed-payload or
+concurrency case only when the requirement makes that behavior relevant.
+
+## Selecting checks for this change
+
+Before running a check, state the concrete failure it could reveal and why this
+change may cause it. Inspect the changed behavior, callers, interfaces, and
+existing test assertions. A fresh and applicable dependency graph can suggest
+candidate tests, but it is not proof of coverage; when it is unavailable, use
+source references and framework discovery instead. File names, directories, or
+similar names are clues only.
+
+Add or adjust tests for new or changed behavior and directly affected old
+behavior. Reuse prior results only when the relevant code, configuration,
+environment, and target version have not changed and no contrary evidence has
+appeared. Expand to shared, regression, system, or E2E checks only for a
+concrete shared impact, a failed result, or an acceptance requirement.
+
+## Development and CI stages
+
+| Stage | Input and appropriate checks | End condition |
+| --- | --- | --- |
+| Requirement shaping | Record expected result, necessary boundary, and how it will be verified. Add detailed selection/environment planning only for complex risk. | The existing Task material can distinguish correct from incorrect; no application regression is implied. |
+| Development | Run focused unit/integration checks for the current behavior and direct impact; use the TDD loop when suitable. | Enough local feedback exists to continue; do not wait for remote CI after every edit. |
+| Development complete (feature branch complete) | Check the feature against the requirement, use a necessary real entry point, and reuse still-valid results. When the project has an applicable CI fast check, the candidate revision runs static checks, necessary build, applicable unit/integration checks, and stable critical paths. | Actual results explain the feature and direct impact; testing only newly added cases is insufficient. |
+| Integration branch merge | Test the real merged or merge-candidate revision for changed module handoffs, contracts, and any necessary startup smoke path. | Record the tested revision; source-branch results do not prove the latest target-branch combination. |
+| Release candidate | Run the agreed regression collection plus affected critical system/E2E and risk-specific checks. | Required automated and manual checks are complete; smoke/system tests may belong to the same collection and should not be duplicated. |
+
+If the project already has deployment, an authorized post-deploy smoke check may
+verify a few critical paths of the deployed version. A merge is not a deployment,
+and this document does not authorize production actions. Actual branch names,
+CI service, triggers, runner credentials, commands, and merge protection are
+project facts, not defaults supplied by this guide.
+
+TDD's tight failure→pass→refactor loop belongs primarily to local development.
+Existing CI may automatically run its configured static checks, build, unit and
+integration checks; use those results according to their actual revision and
+scope, and do not narrow or bypass an existing project gate. Requirement
+judgment, visual review, exploratory work, and other unstable or non-automated
+scenarios remain human or independently verified work when they are required.
+
+## How a Trellis Task uses this guide
+
+Read this guide and its linked project rules before planning or changing code.
+For a normal Task, record expected behavior and validation in the existing PRD
+or task material. For complex risk, add the selected checks, environment, and
+dependencies to the existing design or implementation plan. Do not create a
+separate test Task, mandatory test matrix, standalone evidence system, or
+per-cycle TDD report.
+
+During implementation, run the selected project entry points and retain their
+actual result with the tested version and relevant scope. Task context records
+help locate guidance; loading a document is not equivalent to running a test.
+On failure, fix the current issue and rerun affected checks where authorized.
+For an unavailable environment, zero collected tests, all-skipped suite, or
+unrelated historical failure, state what was not verified and its impact.
+Unrelated debt does not automatically enlarge the Task, but a missing check
+needed for the current acceptance cannot be reported as complete.
+
+## Project execution facts
+
+Fill this section only from project evidence, or link to the authority that
+contains it. Keep unknown items explicit.
+
+| Topic | Project fact or linked authority | Status |
+| --- | --- | --- |
+| Packages and test locations | Not yet identified | Not yet identified |
+| Focused / module / full commands | Not yet identified | Not yet identified |
+| Required environment and test data | Not yet identified | Not yet identified |
+| Cleanup and logs | Not yet identified | Not yet identified |
+| Existing CI and release checks | Not yet identified | Not yet identified |
+| Known gaps | Not yet identified | Not yet identified |
